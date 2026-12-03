@@ -6,3 +6,10 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 workers_dev = true
 preview_urls = false
+
+# 予約データの保存場所（Cloudflare D1）
+[[d1_databases]]
+binding = "DB"
+database_name = "mamalima-booking"
+database_id = "00000000-0000-0000-0000-000000000000"
+migrations_dir = "migrations"

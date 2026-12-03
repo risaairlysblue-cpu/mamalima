@@ -1,0 +1,95 @@
+// 予約データの読み書き（Cloudflare D1）
+// 個人情報はこのファイルの外でログに出さないこと。
+
+export async function getSetting(db, key, fallback = null) {
+  if (!db) return fallback;
+  const row = await db.prepare('SELECT value FROM settings WHERE key = ?1').bind(key).first();
+  return row ? row.value : fallback;
+}
+
+export async function setSetting(db, key, value) {
+  await db
+    .prepare('INSERT INTO settings (key, value) VALUES (?1, ?2) ON CONFLICT(key) DO UPDATE SET value = excluded.value')
+    .bind(key, String(value))
+    .run();
+}
+
+export async function isAccepting(db) {
+  return (await getSetting(db, 'accepting', '0')) === '1';
+}
+
+// 空き状況の計算に使う、確定済みの予約（今日以降）
+export async function confirmedBookings(db, fromDate) {
+  if (!db) return [];
+  const { results } = await db
+    .prepare("SELECT menu_id, date, time_label FROM bookings WHERE status = 'confirmed' AND date >= ?1")
+    .bind(fromDate)
+    .all();
+  return results.map((r) => ({ menuId: r.menu_id, date: r.date, time: r.time_label }));
+}
+
+const COLS =
+  'request_id, menu_id, date, time_label, start_min, end_min, resource, last_name, first_name, email, tel, child_name, child_age, memo, answers, first_time, created_at';
+
+// 予約を保存する。空きがなければ保存せず false を返す。
+// 空きの確認と保存を1つの命令で行うので、同時に申し込みがあっても定員超過・時間の重なりは起きない。
+// rule: { type: 'teacher' }（時間が重なる予約があれば不可） / { type: 'seats', cap }（同じ日のこのレッスンが cap 件未満なら可）
+export async function insertBooking(db, b, rule) {
+  const values = [
+    b.requestId, b.menuId, b.date, b.time, b.start, b.end, rule.type,
+    b.lastName, b.firstName, b.email, b.tel, b.childName, b.childAge, b.memo, JSON.stringify(b.answers || {}), b.firstTime,
+    b.createdAt,
+  ];
+  const n = values.length;
+  const params = values.map((_, i) => `?${i + 1}`).join(', ');
+  const notDup = `NOT EXISTS (SELECT 1 FROM bookings WHERE request_id = ?1)`;
+  let cond;
+  if (rule.type === 'teacher') {
+    cond = `NOT EXISTS (SELECT 1 FROM bookings WHERE status = 'confirmed' AND resource = 'teacher' AND date = ?3 AND start_min < ?6 AND end_min > ?5)`;
+  } else {
+    values.push(rule.cap);
+    cond = `(SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND menu_id = ?2 AND date = ?3) < ?${n + 1}`;
+  }
+  const res = await db
+    .prepare(`INSERT INTO bookings (${COLS}) SELECT ${params} WHERE ${notDup} AND ${cond}`)
+    .bind(...values)
+    .run();
+  return (res.meta && res.meta.changes) === 1;
+}
+
+export async function findByRequestId(db, requestId) {
+  return db.prepare('SELECT * FROM bookings WHERE request_id = ?1').bind(requestId).first();
+}
+
+// 管理画面用の一覧
+export async function listBookings(db, fromDate, toDate = '9999-12-31') {
+  const { results } = await db
+    .prepare('SELECT * FROM bookings WHERE date >= ?1 AND date <= ?2 ORDER BY date, start_min, id')
+    .bind(fromDate, toDate)
+    .all();
+  return results;
+}
+
+export async function cancelBooking(db, id, now) {
+  const res = await db
+    .prepare("UPDATE bookings SET status = 'cancelled', cancelled_at = ?2 WHERE id = ?1 AND status = 'confirmed'")
+    .bind(id, now)
+    .run();
+  return (res.meta && res.meta.changes) === 1;
+}
+
+// ログイン失敗の回数（総当たり防止）
+export async function recentFailures(db, ipHash, since) {
+  const row = await db
+    .prepare('SELECT COUNT(*) AS n FROM login_failures WHERE ip_hash = ?1 AND at > ?2')
+    .bind(ipHash, since)
+    .first();
+  return row ? row.n : 0;
+}
+
+export async function recordFailure(db, ipHash, at) {
+  await db.batch([
+    db.prepare('DELETE FROM login_failures WHERE at < ?1').bind(at - 24 * 3600 * 1000),
+    db.prepare('INSERT INTO login_failures (ip_hash, at) VALUES (?1, ?2)').bind(ipHash, at),
+  ]);
+}

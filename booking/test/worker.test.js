@@ -26,7 +26,7 @@ test('日付見出しの下に時間ボタンが並ぶ（プルダウンでは�
   const photo = menus.find((m) => m.id === 'photo');
   const html = (await (await get('/lesson/photo')).text());
   if (slotsFor(photo).length) {
-    assert.ok(html.includes('<h2>12月16日（水）</h2>'));
+    assert.ok(html.includes('<h2>12月16日（水）'));
     assert.ok(html.includes('10:00〜11:45'));
   }
   assert.ok(!html.includes('<select'));
@@ -46,7 +46,7 @@ test('カレンダーから日程を作る（今日以前は出さない・日�
   const personal = menus.find((m) => m.id === 'personal');
   const s = slotsFor(personal, '2026-12-03', cal);
   assert.deepEqual(s.map((x) => x.date), ['2026-12-07', '2026-12-14']);
-  assert.deepEqual(s[1].times, [{ label: '10:00〜11:30', full: true }, { label: '13:00〜14:30', full: false }]);
+  assert.deepEqual(s[1].times.map(({ label, full }) => ({ label, full })), [{ label: '10:00〜11:30', full: true }, { label: '13:00〜14:30', full: false }]);
   const group = menus.find((m) => m.id === 'group');
   assert.equal(slotsFor(group, '2026-12-03', cal)[0].times[0].full, true);
   assert.deepEqual(slotsFor(menus.find((m) => m.id === 'aroma'), '2026-12-03', cal), []);
@@ -63,10 +63,10 @@ test('フォームは無効化されていて送信できない', async () => {
   assert.match(html, /<button class="submit" disabled>/);
 });
 
-test('存在しないページは404、POSTは405', async () => {
+test('存在しないページは404、PUTは405', async () => {
   assert.equal((await get('/lesson/unknown')).status, 404);
   assert.equal((await get('/nothing')).status, 404);
-  assert.equal((await get('/', 'POST')).status, 405);
+  assert.equal((await get('/', 'PUT')).status, 405);
 });
 
 test('曜日の自動計算と文字の安全処理', () => {

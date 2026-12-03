@@ -1,9 +1,15 @@
-// MamaLima 予約ページ（試作 Ver.3）
-// Ver.2（引き継ぎ時の worker.mjs）をもとに、ファイル分割・文字の安全処理・
-// 日付の自動表記・404ページ・テストを追加したものです。
-// まだ予約の受付・保存はしません（フォームは無効化されています）。
+// MamaLima 予約システム
+// ・一覧ページ「/」と、レッスンごとの専用ページ「/lesson/{id}」
+// ・日程はホームページのカレンダーから自動で作る（menus.js）
+// ・予約は Cloudflare D1 に保存（db.js）。管理画面は「/admin」（admin.js）
+// ・予約の受付は、管理画面で「受付を開始」にしたときだけ行う
 
-import { menus, slotsFor, todayJst, fallbackEvents, CALENDAR_URL } from './menus.js';
+import { menus, menuById, slotsFor, baseSeats, todayJst, fallbackEvents, CALENDAR_URL } from './menus.js';
+import { isAccepting, confirmedBookings, insertBooking, findByRequestId } from './db.js';
+import { handleAdmin } from './admin.js';
+import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
+
+export { esc, jpDate };
 
 // ホームページのカレンダーを読む（5分間キャッシュ）。読めなければ公開時点のコピーを使う。
 export async function loadEvents(fetcher = fetch) {
@@ -19,138 +25,208 @@ export async function loadEvents(fetcher = fetch) {
   return { events: fallbackEvents, source: 'fallback' };
 }
 
-const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+const CLOSED_NOTE = '<p class="notice">ただいま予約受付の準備中です。お申し込みは、もうしばらくお待ちください。</p>';
 
-export function esc(s) {
-  return String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-}
-
-// '2026-12-16' → '12月16日（水）'（曜日は日付から自動計算）
-export function jpDate(iso) {
-  const [y, m, d] = iso.split('-').map(Number);
-  const w = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
-  return `${m}月${d}日（${WEEK[w]}）`;
-}
-
-const css = `
-/* 色はホームページ（css/style.css）と同じ */
-:root{--paper:#fffdf9;--beige:#faf7f2;--accent:#c9968a;--rose:#9d5948;--text:#5e554e;--soft:#857a72;--line:#e6d8d0;--pink:#f2dcd6}
-*{box-sizing:border-box}
-body{margin:0;background:var(--paper);color:var(--text);font:16px/1.8 "Noto Sans JP",system-ui,"Hiragino Sans","Yu Gothic",sans-serif}
-main{max-width:620px;margin:auto;padding:16px 16px 40px}
-header{text-align:center;padding:20px 0 18px}
-.brand{font:36px Georgia,serif;color:var(--rose);letter-spacing:2px;text-decoration:none}
-header p{font-size:13px;margin:4px 0 0}
-h1{text-align:center;font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;font-size:24px;line-height:1.5;margin:22px 0 10px}
-h2{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;border-left:4px solid var(--accent);padding-left:12px;font-size:19px;margin:26px 0 12px}
-.center{text-align:center}
-.lead{text-align:center;font-size:15px;margin:0 0 4px}
-.notice{background:var(--pink);color:#8a5850;padding:10px 12px;border-radius:8px;font-size:13px}
-.times{display:flex;gap:12px;flex-wrap:wrap}
-.slot{min-width:150px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--text);font:inherit;font-size:18px;cursor:pointer}
-.slot small{display:block;font-size:12px;line-height:1.2}.slot:disabled{background:#f3f0ea;color:#9a8f88;cursor:not-allowed}.left{margin-left:10px;font-size:13px;font-weight:400;color:var(--rose)}.slot[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
-.slot:focus-visible,.menu:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-#selected{text-align:center;font-weight:600;min-height:1.8em;margin-top:18px}
-form{background:var(--beige);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:20px}
-label,legend{display:block;margin:15px 0 5px;padding:0}
-fieldset{border:0;margin:0;padding:0}
-input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px;font:inherit;color:var(--text)}
-.names{display:flex;gap:12px}.names>div{flex:1;min-width:0}
-.radio{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:17px}
-.radio{cursor:pointer}.radio input{appearance:none;-webkit-appearance:none;flex:none;width:28px;height:28px;margin:0;padding:0;border:2px solid #9a8f88;border-radius:50%;background:#fff;display:grid;place-content:center;cursor:pointer}.radio input::before{content:'';width:14px;height:14px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .15s}.radio input:checked{border-color:var(--accent)}.radio input:checked::before{transform:scale(1)}.radio input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.submit{width:100%;border:0;border-radius:30px;padding:16px;margin-top:24px;background:var(--accent);color:#fff;font:inherit;font-size:17px}
-.after{text-align:center;font-size:13px;margin-top:14px}
-.menu{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);background:#fff;border-radius:14px;padding:18px;margin:12px 0}
-.menu span{display:block;font-size:14px;color:var(--soft)}
-.info{list-style:none;padding:0;margin:0 0 6px;text-align:center;font-size:14px;color:var(--soft)}
-a{color:var(--rose)}
-footer{text-align:center;font-size:12px;margin-top:28px}
-`;
-
-function page(title, body, status = 200) {
-  const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet"><style>${css}</style></head><body><main><header><a class="brand" href="/">MamaLima</a><p>赤ちゃんの育ちに寄り添う場所</p></header><p class="notice">試作画面です。実際の予約・個人情報の入力はまだできません。</p>${body}<footer>© MamaLima</footer></main><script>${script}</script></body></html>`;
-  return new Response(html, {
-    status,
-    headers: {
-      'Content-Type': 'text/html; charset=UTF-8',
-      'Cache-Control': 'no-store',
-      'X-Content-Type-Options': 'nosniff',
-      'Referrer-Policy': 'strict-origin-when-cross-origin',
-      'X-Frame-Options': 'DENY',
-    },
-  });
-}
-
-// 時間ボタンを押すと選択状態にする（1つだけ選べる）
-const script = `document.querySelectorAll('.slot').forEach(function(b){b.addEventListener('click',function(){document.querySelectorAll('.slot').forEach(function(x){x.setAttribute('aria-pressed','false')});b.setAttribute('aria-pressed','true');document.getElementById('selected').textContent='選択中：'+b.dataset.label;});});`;
-
-function listPage() {
+function listPage(accepting) {
   const items = menus
     .map((m) => `<a class="menu" href="/lesson/${esc(m.id)}"><strong>${esc(m.name)}</strong><span>${esc(m.price)}　›</span></a>`)
     .join('');
-  return page('MamaLima ご予約', `<h1>レッスンのご予約</h1><p class="lead">ご希望のレッスンをお選びください。</p>${items}`);
+  return page('MamaLima ご予約', `${accepting ? '' : CLOSED_NOTE}<h1>レッスンのご予約</h1><p class="lead">ご希望のレッスンをお選びください。</p>${items}`);
 }
 
-function slotsHtml(slots) {
+function slotsHtml(slots, chosen, accepting) {
   return slots
     .map((s) => {
       const day = jpDate(s.date);
       const btns = s.times
-        .map((t) =>
-          t.full
-            ? `<button type="button" class="slot" disabled>${esc(t.label)}<small>満席</small></button>`
-            : `<button type="button" class="slot" aria-pressed="false" data-label="${esc(day + ' ' + t.label)}">${esc(t.label)}</button>`,
-        )
+        .map((t) => {
+          const value = `${s.date}|${t.label}`;
+          if (t.full) return `<label class="slot full"><input type="radio" name="slot" value="${esc(value)}" disabled>${esc(t.label)}<small>満席</small></label>`;
+          const checked = chosen === value ? ' checked' : '';
+          const dis = accepting ? '' : ' disabled';
+          return `<label class="slot"><input type="radio" name="slot" value="${esc(value)}" data-label="${esc(day + ' ' + t.label)}" required${checked}${dis}>${esc(t.label)}</label>`;
+        })
         .join('');
-      const left = s.remaining > 0 ? `<span class="left">残り${s.remaining}席</span>` : '';
+      const left = s.remaining > 0 && s.seats ? `<span class="left">残り${s.remaining}席</span>` : '';
       return `<h2>${esc(day)}${left}</h2><div class="times">${btns}</div>`;
     })
     .join('');
 }
 
-function formHtml(m) {
+const field = (v, k) => esc((v && v[k]) || '');
+
+function formFields(m, v, accepting) {
+  const dis = accepting ? '' : ' disabled';
+  const req = accepting ? ' required' : '';
+  const radio = (name, value, text) =>
+    `<label class="radio"><input type="radio" name="${esc(name)}" value="${esc(value)}"${v && v[name] === value ? ' checked' : ''}${req}${dis}>${esc(text)}</label>`;
   const extra = (m.extraQuestions || [])
-    .map(
-      (q) =>
-        `<fieldset><legend>${esc(q.label)}</legend>${q.options
-          .map((o) => `<label class="radio"><input type="radio" name="${esc(q.id)}">${esc(o)}</label>`)
-          .join('')}</fieldset>`,
-    )
+    .map((q) => `<fieldset><legend>${esc(q.label)}</legend>${q.options.map((o) => radio(q.id, o, o)).join('')}</fieldset>`)
     .join('');
-  return `<form onsubmit="return false"><div class="names"><div><label for="ln">姓</label><input id="ln" disabled></div><div><label for="fn">名</label><input id="fn" disabled></div></div><label for="em">メールアドレス</label><input id="em" type="email" disabled><label for="tel">電話番号</label><input id="tel" type="tel" disabled><label for="kn">お子さまのお名前</label><input id="kn" disabled><label for="age">お子さまの月齢</label><input id="age" disabled placeholder="例：7ヶ月"><label for="memo">いま気になっていること（任意）</label><textarea id="memo" rows="4" disabled placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"></textarea>${extra}<fieldset><legend>MamaLimaのご利用は初めてですか？</legend><label class="radio"><input type="radio" name="first">はい、初めてです</label><label class="radio"><input type="radio" name="first">いいえ、2回目以降です</label></fieldset><button class="submit" disabled>予約受付の準備中です</button><p class="after">ご予約が確定しましたら、ご案内をお送りします。</p></form>`;
+  return (
+    `<div class="names"><div><label for="ln">姓</label><input id="ln" name="lastName" maxlength="30" autocomplete="family-name" value="${field(v, 'lastName')}"${req}${dis}></div>` +
+    `<div><label for="fn">名</label><input id="fn" name="firstName" maxlength="30" autocomplete="given-name" value="${field(v, 'firstName')}"${req}${dis}></div></div>` +
+    `<label for="em">メールアドレス</label><input id="em" name="email" type="email" maxlength="120" autocomplete="email" value="${field(v, 'email')}"${req}${dis}>` +
+    `<label for="tel">電話番号</label><input id="tel" name="tel" type="tel" maxlength="20" autocomplete="tel" inputmode="tel" value="${field(v, 'tel')}"${req}${dis}>` +
+    `<label for="kn">お子さまのお名前</label><input id="kn" name="childName" maxlength="30" value="${field(v, 'childName')}"${req}${dis}>` +
+    `<label for="age">お子さまの月齢</label><input id="age" name="childAge" maxlength="20" placeholder="例：7ヶ月" value="${field(v, 'childAge')}"${req}${dis}>` +
+    `<label for="memo">いま気になっていること（任意）</label><textarea id="memo" name="memo" rows="4" maxlength="1000" placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"${dis}>${field(v, 'memo')}</textarea>` +
+    extra +
+    `<fieldset><legend>MamaLimaのご利用は初めてですか？</legend>${radio('firstTime', 'yes', 'はい、初めてです')}${radio('firstTime', 'no', 'いいえ、2回目以降です')}</fieldset>` +
+    `<label class="radio agree"><input type="checkbox" name="agree" value="yes"${v && v.agree ? ' checked' : ''}${req}${dis}><span><a href="${PRIVACY_URL}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます</span></label>` +
+    `<div class="hp" aria-hidden="true"><label>ウェブサイト<input name="website" tabindex="-1" autocomplete="off"></label></div>`
+  );
 }
 
-function lessonPage(m, today, events) {
-  const info = [m.place, m.capacity, m.bring, m.note].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
-  const slots = slotsHtml(slotsFor(m, today, events));
+function lessonPage(m, ctx) {
+  const { slots, accepting, values, error } = ctx;
+  const info = [m.place, m.capacityText, m.bring, m.note].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
+  const open = accepting && slots.length;
   const body =
+    (accepting ? '' : CLOSED_NOTE) +
     `<a href="/">‹ レッスン一覧</a><h1>${esc(m.name)}</h1>` +
     `<p class="lead">${esc(m.duration)} ／ ${esc(m.price)}</p>` +
     (info ? `<ul class="info">${info}</ul>` : '') +
-    (slots
-      ? `<p class="lead">ご希望の日時をお選びください。</p>${slots}`
+    `<form method="post" action="/lesson/${esc(m.id)}">` +
+    (error ? `<p class="error" role="alert">${esc(error)}</p>` : '') +
+    (slots.length
+      ? `<p class="lead">ご希望の日時をお選びください。</p>${slotsHtml(slots, values && values.slot, accepting)}`
       : '<p class="notice">ただいまご予約いただける日程はありません。日程が決まりしだい、公式LINEでお知らせします。</p>') +
-    `<p id="selected" aria-live="polite"></p>${formHtml(m)}`;
+    `<p id="selected" aria-live="polite"></p>` +
+    `<div class="box">${formFields(m, values, open)}` +
+    `<input type="hidden" name="rid" value="${esc((values && values.rid) || crypto.randomUUID())}">` +
+    `<button class="submit"${open ? '' : ' disabled'}>${open ? 'この内容で予約する' : accepting ? 'ご予約いただける日程がありません' : '予約受付の準備中です'}</button>` +
+    `<p class="after">ご予約が確定しましたら、MamaLimaからご連絡します。</p></div></form>`;
   return page(`${m.name} | MamaLima ご予約`, body);
 }
 
 function notFound() {
-  return page('ページが見つかりません | MamaLima', '<h1>ページが見つかりませんでした</h1><p class="center"><a href="/">レッスン一覧へ戻る</a></p>', 404);
+  return page('ページが見つかりません | MamaLima', '<h1>ページが見つかりませんでした</h1><p class="center"><a href="/">レッスン一覧へ戻る</a></p>', { status: 404 });
+}
+
+function donePage(m, b) {
+  const extra = Object.entries(b.answers || {})
+    .map(([k, val]) => {
+      const q = (m.extraQuestions || []).find((x) => x.id === k);
+      return q ? `<li>${esc(q.label)}：${esc(val)}</li>` : '';
+    })
+    .join('');
+  const body =
+    `<h1>ご予約ありがとうございます</h1>` +
+    `<p class="lead">お会いできるのを楽しみにしています。</p>` +
+    `<div class="box done"><ul>` +
+    `<li><strong>${esc(m.name)}</strong></li>` +
+    `<li>${esc(jpDate(b.date))} ${esc(b.time)}</li>` +
+    (m.place ? `<li>${esc(m.place)}</li>` : '') +
+    `<li>${esc(b.lastName)} ${esc(b.firstName)} さま</li>${extra}</ul>` +
+    `<p>${esc(m.payNote || 'お支払い方法は、MamaLimaからのご連絡でご案内します。')}</p>` +
+    (m.bring ? `<p>${esc(m.bring)}</p>` : '') +
+    `<p>日程の変更やキャンセルは、<a href="${LINE_URL}" target="_blank" rel="noopener">公式LINE</a>からお気軽にご連絡ください。</p>` +
+    `</div><p class="center"><a href="/">レッスン一覧へ戻る</a></p>`;
+  return page('ご予約ありがとうございます | MamaLima', body);
+}
+
+// 送られた内容を確認する
+export function readForm(form, m) {
+  const g = (k) => String(form.get(k) || '').trim();
+  const v = {
+    slot: g('slot'), lastName: g('lastName'), firstName: g('firstName'), email: g('email'), tel: g('tel'),
+    childName: g('childName'), childAge: g('childAge'), memo: g('memo'), firstTime: g('firstTime'),
+    agree: g('agree') === 'yes', rid: g('rid'), website: g('website'), answers: {},
+  };
+  for (const q of m.extraQuestions || []) v[q.id] = g(q.id);
+  const errors = [];
+  if (!v.slot) errors.push('ご希望の日時');
+  if (!v.lastName || !v.firstName || v.lastName.length > 30 || v.firstName.length > 30) errors.push('お名前');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || v.email.length > 120) errors.push('メールアドレス');
+  if (!/^[0-9０-９+\-－ー() ]{10,20}$/.test(v.tel)) errors.push('電話番号');
+  if (!v.childName || v.childName.length > 30) errors.push('お子さまのお名前');
+  if (!v.childAge || v.childAge.length > 20) errors.push('お子さまの月齢');
+  if (v.memo.length > 1000) errors.push('いま気になっていること（1000文字まで）');
+  for (const q of m.extraQuestions || []) {
+    if (!q.options.includes(v[q.id])) errors.push(q.label);
+    else v.answers[q.id] = v[q.id];
+  }
+  if (v.firstTime !== 'yes' && v.firstTime !== 'no') errors.push('ご利用は初めてかどうか');
+  if (!v.agree) errors.push('プライバシーポリシーへの同意');
+  if (!/^[0-9a-f-]{36}$/.test(v.rid)) errors.push('ページの読み込み');
+  return { v, errors };
+}
+
+async function handleBooking(request, env, m, fetcher) {
+  if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
+  const db = env.DB;
+  const today = todayJst();
+  const accepting = db ? await isAccepting(db) : false;
+  const { events } = await loadEvents(fetcher);
+  const bookings = db ? await confirmedBookings(db, today) : [];
+  const slots = slotsFor(m, today, events, bookings);
+  if (!accepting) return lessonPage(m, { slots, accepting });
+
+  const form = await request.formData();
+  const { v, errors } = readForm(form, m);
+  const again = (error, status = 400) => {
+    const res = lessonPage(m, { slots, accepting, values: v, error });
+    return new Response(res.body, { status, headers: res.headers });
+  };
+  if (v.website) return again('送信できませんでした。お手数ですが、もう一度お試しください。');
+  if (errors.length) return again(`入力内容をご確認ください：${errors.join('、')}`);
+
+  // 同じ申し込みがすでに保存されていれば（二重送信）、完了画面を出す
+  const prev = await findByRequestId(db, v.rid);
+  if (prev) return donePage(m, { date: prev.date, time: prev.time_label, lastName: prev.last_name, firstName: prev.first_name, answers: JSON.parse(prev.answers || '{}') });
+
+  // 選ばれた日時が、いまのカレンダーと空き状況で本当に選べるかをサーバー側で確認する
+  const [date, label] = v.slot.split('|');
+  const day = slots.find((s) => s.date === date);
+  const t = day && day.times.find((x) => x.label === label);
+  if (!t) return again('選ばれた日時は、ただいまご予約いただけません。別の日時をお選びください。');
+  if (t.full) return again('選ばれた日時は、ほかの方のご予約が入りました。別の日時をお選びください。', 409);
+
+  let rule = { type: 'teacher' };
+  if (m.seated) {
+    const ev = events.find((e) => m.calendar(e) && e.date === date);
+    rule = { type: 'seats', cap: baseSeats(m, ev || {}) };
+  }
+  const booking = {
+    requestId: v.rid, menuId: m.id, date, time: label, start: t.start, end: t.end,
+    lastName: v.lastName, firstName: v.firstName, email: v.email, tel: v.tel, childName: v.childName, childAge: v.childAge,
+    memo: v.memo, answers: v.answers, firstTime: v.firstTime, createdAt: new Date().toISOString(),
+  };
+  const ok = await insertBooking(db, booking, rule);
+  if (!ok) {
+    if (await findByRequestId(db, v.rid)) return donePage(m, booking);
+    return again('選ばれた日時は、ほかの方のご予約が入りました。別の日時をお選びください。', 409);
+  }
+  return donePage(m, booking);
 }
 
 export default {
-  async fetch(request, env, ctx, fetcher = fetch) {
+  async fetch(request, env = {}, ctx, fetcher = fetch) {
     const url = new URL(request.url);
-    if (request.method !== 'GET' && request.method !== 'HEAD') {
-      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
-    }
     const path = url.pathname.replace(/\/+$/, '') || '/';
-    if (path === '/') return listPage();
+    const method = request.method;
+
+    if (path === '/admin' || path.startsWith('/admin/')) return handleAdmin(request, env, path, fetcher);
+
+    if (method === 'POST') {
+      const hit = path.match(/^\/lesson\/([a-z0-9-]+)$/);
+      const m = hit && menuById(hit[1]);
+      if (!m) return notFound();
+      return handleBooking(request, env, m, fetcher);
+    }
+    if (method !== 'GET' && method !== 'HEAD') {
+      return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
+    }
+    const accepting = env.DB ? await isAccepting(env.DB) : false;
+    if (path === '/') return listPage(accepting);
     const hit = path.match(/^\/lesson\/([a-z0-9-]+)$/);
-    const m = hit && menus.find((x) => x.id === hit[1]);
+    const m = hit && menuById(hit[1]);
     if (!m) return notFound();
     const { events, source } = await loadEvents(fetcher);
-    const res = lessonPage(m, todayJst(), events);
+    const today = todayJst();
+    const bookings = env.DB ? await confirmedBookings(env.DB, today) : [];
+    const res = lessonPage(m, { slots: slotsFor(m, today, events, bookings), accepting });
     res.headers.set('X-Calendar-Source', source);
     return res;
   },

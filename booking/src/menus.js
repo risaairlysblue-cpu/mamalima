@@ -18,6 +18,7 @@ export const menus = [
     name: '無料発達相談',
     price: '無料',
     duration: '30分',
+    payNote: '無料でご相談いただけます。',
     calendar: (e) => e.kind === 'private',
     minutes: 30,
   },
@@ -26,6 +27,7 @@ export const menus = [
     name: 'グループレッスン',
     price: '6,000円（税込）',
     duration: '90分',
+    seated: true, // 定員制（カレンダーの残席から、この予約システムの予約数を引いて表示）
     calendar: (e) => e.kind === 'group',
   },
   {
@@ -42,7 +44,10 @@ export const menus = [
     price: '3,000円（撮影データ込み）・当日現金払い',
     duration: '10:00〜11:45（体験会は10:30〜11:00）',
     place: '奈良おもちゃ美術館 多目的室2（三郷町）',
-    capacity: '定員4組（前半2組・後半2組）',
+    capacityText: '定員4組（前半2組・後半2組）',
+    seated: true,
+    seats: 4,
+    payNote: '参加費3,000円は、当日現金でお願いします。',
     bring: '持ち物：バスタオル1枚、いつものお出かけセット',
     calendar: (e) => e.kind === 'collab' && String(e.title || '').includes('フォトベビマ'),
     extraQuestions: [
@@ -114,31 +119,54 @@ export function todayJst(now = new Date()) {
   return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+export const menuById = (id) => menus.find((m) => m.id === id);
+
+// 講師1人で行う（時間が重なると予約できない）予約かどうか
+const isTeacherBooking = (b) => !(menuById(b.menuId) || {}).seated;
+
+// 定員制の予定の、もとの席数（カレンダーの残席 → カレンダーの定員 → レッスンの定員）
+export function baseSeats(menu, e) {
+  if (typeof e.remaining === 'number') return e.remaining;
+  if (typeof e.capacity === 'number') return e.capacity;
+  return menu.seats || 1;
+}
+
 // レッスンの日程（明日以降）をカレンダーから作る
-// bookings: 入っている予約 [{ date: '2026-12-07', time: '10:30〜11:00' }]
-//   個別レッスンの日は講師が1人なので、どのレッスンの予約でも
-//   時間が重なる枠は、ほかのレッスンでも選べなくなります。
-//   （例：無料相談 10:30〜11:00 が埋まると、同じ枠の3ヶ月サポート 10:00〜11:30 は選べない）
-// 戻り値: [{ date, remaining, times: [{ label, full }] }]
+// bookings: この予約システムに入っている確定済みの予約 [{ menuId, date, time: '10:30〜11:00' }]
+//   ・講師1人の枠（個別・無料相談・マッサージ・3ヶ月サポート・アロマ）は、
+//     どのレッスンの予約でも、時間が重なる枠はほかのレッスンでも選べなくなります。
+//     （例：無料相談 10:30〜11:00 が埋まると、同じ枠の3ヶ月サポート 10:00〜11:30 は選べない）
+//   ・定員制（グループ・フォトベビマ）は、残席がなくなると選べなくなります。
+// 戻り値: [{ date, remaining, times: [{ label, full, start, end }] }]
 export function slotsFor(menu, today = todayJst(), list = fallbackEvents, bookings = []) {
   if (!menu.calendar) return [];
   return list
     .filter((e) => e && typeof e.date === 'string' && menu.calendar(e) && e.date > today)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((e) => {
-      const taken = bookings.filter((b) => b.date === e.date).map((b) => parseRange(b.time));
+      const sameDay = bookings.filter((b) => b.date === e.date);
+      const taken = sameDay.filter(isTeacherBooking).map((b) => parseRange(b.time));
+      const clash = (label) => taken.some((t) => overlaps(t, parseRange(label)));
       let times;
+      let remaining = e.remaining;
       if (e.sessions) {
         times = e.sessions.flatMap((s) =>
-          splitSession(cleanTime(s.time), menu.minutes, menu.step).map((label) => ({
-            label,
-            full: !!s.full || taken.some((t) => overlaps(t, parseRange(label))),
-          })),
+          splitSession(cleanTime(s.time), menu.minutes, menu.step).map((label) => ({ label, full: !!s.full || clash(label) })),
         );
+      } else if (menu.seated) {
+        remaining = baseSeats(menu, e) - sameDay.filter((b) => b.menuId === menu.id).length;
+        times = [{ label: cleanTime(e.time), full: remaining <= 0 }];
       } else {
-        times = [{ label: cleanTime(e.time), full: e.remaining === 0 }];
+        const label = cleanTime(e.time);
+        times = [{ label, full: e.remaining === 0 || clash(label) }];
       }
-      return { date: e.date, remaining: e.remaining, times: times.filter((t) => t.label) };
+      times = times
+        .filter((t) => t.label)
+        .map((t) => {
+          const r = parseRange(t.label) || { start: 0, end: 0 };
+          return { ...t, start: r.start, end: r.end };
+        });
+      return { date: e.date, remaining, seats: menu.seated ? baseSeats(menu, e) : null, times };
     })
     .filter((s) => s.times.length);
 }
