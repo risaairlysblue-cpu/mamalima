@@ -27,6 +27,7 @@ test('日付見出しの下に時間ボタンが並ぶ（プルダウンでは�
   assert.ok(html.includes('10:00〜12:00'));
   assert.ok(!html.includes('<select'));
   assert.ok(html.includes('前半を希望'));
+  assert.ok(html.includes('type="radio" name="shoot"'));
 });
 
 test('仮日程には注意書きが付く', async () => {

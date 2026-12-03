@@ -43,7 +43,7 @@ fieldset{border:0;margin:0;padding:0}
 input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px;font:inherit;color:var(--text)}
 .names{display:flex;gap:12px}.names>div{flex:1;min-width:0}
 .radio{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:17px}
-.radio input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.radio{cursor:pointer}.radio input{appearance:none;-webkit-appearance:none;flex:none;width:28px;height:28px;margin:0;padding:0;border:2px solid #9a8f88;border-radius:50%;background:#fff;display:grid;place-content:center;cursor:pointer}.radio input::before{content:'';width:14px;height:14px;border-radius:50%;background:var(--accent);transform:scale(0);transition:transform .15s}.radio input:checked{border-color:var(--accent)}.radio input:checked::before{transform:scale(1)}.radio input:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .submit{width:100%;border:0;border-radius:30px;padding:16px;margin-top:24px;background:var(--accent);color:#fff;font:inherit;font-size:17px}
 .after{text-align:center;font-size:13px;margin-top:14px}
 .menu{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);background:#fff;border-radius:14px;padding:18px;margin:12px 0}
@@ -97,11 +97,11 @@ function formHtml(m) {
     .map(
       (q) =>
         `<fieldset><legend>${esc(q.label)}</legend>${q.options
-          .map((o) => `<label class="radio"><input type="radio" name="${esc(q.id)}" disabled>${esc(o)}</label>`)
+          .map((o) => `<label class="radio"><input type="radio" name="${esc(q.id)}">${esc(o)}</label>`)
           .join('')}</fieldset>`,
     )
     .join('');
-  return `<form onsubmit="return false"><div class="names"><div><label for="ln">姓</label><input id="ln" disabled></div><div><label for="fn">名</label><input id="fn" disabled></div></div><label for="em">メールアドレス</label><input id="em" type="email" disabled><label for="tel">電話番号</label><input id="tel" type="tel" disabled><label for="kn">お子さまのお名前</label><input id="kn" disabled><label for="age">お子さまの月齢</label><input id="age" disabled placeholder="例：7ヶ月"><label for="memo">いま気になっていること（任意）</label><textarea id="memo" rows="4" disabled placeholder="例：寝返りが片側だけ など"></textarea>${extra}<fieldset><legend>MamaLimaのご利用は初めてですか？</legend><label class="radio"><input type="radio" name="first" disabled>はい、初めてです</label><label class="radio"><input type="radio" name="first" disabled>いいえ、2回目以降です</label></fieldset><button class="submit" disabled>予約受付の準備中です</button><p class="after">ご予約が確定しましたら、ご案内をお送りします。</p></form>`;
+  return `<form onsubmit="return false"><div class="names"><div><label for="ln">姓</label><input id="ln" disabled></div><div><label for="fn">名</label><input id="fn" disabled></div></div><label for="em">メールアドレス</label><input id="em" type="email" disabled><label for="tel">電話番号</label><input id="tel" type="tel" disabled><label for="kn">お子さまのお名前</label><input id="kn" disabled><label for="age">お子さまの月齢</label><input id="age" disabled placeholder="例：7ヶ月"><label for="memo">いま気になっていること（任意）</label><textarea id="memo" rows="4" disabled placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"></textarea>${extra}<fieldset><legend>MamaLimaのご利用は初めてですか？</legend><label class="radio"><input type="radio" name="first">はい、初めてです</label><label class="radio"><input type="radio" name="first">いいえ、2回目以降です</label></fieldset><button class="submit" disabled>予約受付の準備中です</button><p class="after">ご予約が確定しましたら、ご案内をお送りします。</p></form>`;
 }
 
 function lessonPage(m) {
