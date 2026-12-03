@@ -1,0 +1,19 @@
+# Cloudflare Workers の設定
+# name は既存の Worker（mamalima-booking）と同じです。
+# ※ 本番への deploy は、既存コードのバックアップ後に、ご本人の確認を取ってから行います。
+name = "mamalima-booking"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+preview_urls = false
+
+# 予約データの保存場所（Cloudflare D1）
+[[d1_databases]]
+binding = "DB"
+database_name = "mamalima-booking"
+database_id = "05ca7ee9-736c-4b5a-aeba-e26941813046"
+migrations_dir = "migrations"
+
+# 毎日 日本時間 午前3時17分（UTC 18:17）に、保管期間を過ぎた予約を削除
+[triggers]
+crons = ["17 18 * * *"]
