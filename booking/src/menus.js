@@ -69,6 +69,7 @@ export const menus = [
     duration: '60分',
     calendar: (e) => e.kind === 'private',
     minutes: 60,
+    step: 30, // 30分ずらしで開始できる（10:00〜11:00 と 10:30〜11:30）
   },
   {
     id: 'aroma',
@@ -96,12 +97,12 @@ export function parseRange(label) {
 }
 
 // 個別レッスンの枠（例 10:00〜11:30）を、レッスンの長さで区切る
-// 30分 → 10:00〜10:30 / 10:30〜11:00 / 11:00〜11:30、60分 → 10:00〜11:00、90分 → 10:00〜11:30
-export function splitSession(label, minutes) {
+// 30分 → 10:00〜10:30 / 10:30〜11:00 / 11:00〜11:30、60分（30分ずらし）→ 10:00〜11:00 / 10:30〜11:30、90分 → 10:00〜11:30
+export function splitSession(label, minutes, step = minutes) {
   const r = parseRange(label);
   if (!r || !minutes) return [label];
   const out = [];
-  for (let t = r.start; t + minutes <= r.end; t += minutes) out.push(`${toHm(t)}〜${toHm(t + minutes)}`);
+  for (let t = r.start; t + minutes <= r.end; t += step) out.push(`${toHm(t)}〜${toHm(t + minutes)}`);
   return out;
 }
 
@@ -129,7 +130,7 @@ export function slotsFor(menu, today = todayJst(), list = fallbackEvents, bookin
       let times;
       if (e.sessions) {
         times = e.sessions.flatMap((s) =>
-          splitSession(cleanTime(s.time), menu.minutes).map((label) => ({
+          splitSession(cleanTime(s.time), menu.minutes, menu.step).map((label) => ({
             label,
             full: !!s.full || taken.some((t) => overlaps(t, parseRange(label))),
           })),

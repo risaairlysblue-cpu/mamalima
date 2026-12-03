@@ -99,6 +99,7 @@ const menu = (id) => menus.find((m) => m.id === id);
 test('個別レッスンの枠をレッスンの長さで区切る', () => {
   assert.deepEqual(splitSession('10:00〜11:30', 30), ['10:00〜10:30', '10:30〜11:00', '11:00〜11:30']);
   assert.deepEqual(splitSession('10:00〜11:30', 60), ['10:00〜11:00']);
+  assert.deepEqual(splitSession('10:00〜11:30', 60, 30), ['10:00〜11:00', '10:30〜11:30']);
   assert.deepEqual(splitSession('13:00〜14:30', 90), ['13:00〜14:30']);
 });
 
@@ -107,7 +108,7 @@ test('無料相談・マッサージ・3ヶ月サポートは個別レッスン�
   const free = slotsFor(menu('free'), '2026-12-03', day);
   assert.deepEqual(free[0].times.map((t) => t.label), ['10:00〜10:30', '10:30〜11:00', '11:00〜11:30', '13:00〜13:30', '13:30〜14:00', '14:00〜14:30']);
   assert.deepEqual(free[0].times.map((t) => t.full), [false, false, false, true, true, true]);
-  assert.deepEqual(slotsFor(menu('massage'), '2026-12-03', day)[0].times.map((t) => t.label), ['10:00〜11:00', '13:00〜14:00']);
+  assert.deepEqual(slotsFor(menu('massage'), '2026-12-03', day)[0].times.map((t) => t.label), ['10:00〜11:00', '10:30〜11:30', '13:00〜14:00', '13:30〜14:30']);
   assert.deepEqual(slotsFor(menu('support'), '2026-12-03', day)[0].times.map((t) => t.label), ['10:00〜11:30', '13:00〜14:30']);
 });
 
@@ -117,10 +118,17 @@ test('無料相談30分が埋まると、重なる3ヶ月サポート等は選�
   const fullOf = (id) => slotsFor(menu(id), '2026-12-03', day, booked)[0].times.map((t) => t.full);
   assert.deepEqual(fullOf('support'), [true, false]);
   assert.deepEqual(fullOf('personal'), [true, false]);
-  assert.deepEqual(fullOf('massage'), [true, false]);
+  assert.deepEqual(fullOf('massage'), [true, true, false, false]);
   assert.deepEqual(fullOf('free'), [false, true, false, false, false, false]);
   // 別の日の予約は影響しない
   const other = [{ date: '2026-12-08', time: '10:00〜11:30' }];
   assert.deepEqual(slotsFor(menu('support'), '2026-12-03', day, other)[0].times.map((t) => t.full), [false, false]);
+});
+
+test('マッサージ 10:00〜11:00 が埋まっても、無料相談 11:00〜11:30 は選べる', () => {
+  const day = [{ date: '2026-12-07', kind: 'private', sessions: [{ time: 'AM 10:00〜11:30' }] }];
+  const booked = [{ date: '2026-12-07', time: '10:00〜11:00' }];
+  assert.deepEqual(slotsFor(menu('free'), '2026-12-03', day, booked)[0].times.map((t) => t.full), [true, true, false]);
+  assert.deepEqual(slotsFor(menu('massage'), '2026-12-03', day, booked)[0].times.map((t) => t.full), [true, true]);
 });
 
