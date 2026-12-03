@@ -11,5 +11,5 @@ preview_urls = false
 [[d1_databases]]
 binding = "DB"
 database_name = "mamalima-booking"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "05ca7ee9-736c-4b5a-aeba-e26941813046"
 migrations_dir = "migrations"
