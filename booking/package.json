@@ -1,0 +1,10 @@
+{
+  "name": "mamalima-booking",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "dev": "npx wrangler@4 dev",
+    "check": "npx wrangler@4 deploy --dry-run"
+  }
+}

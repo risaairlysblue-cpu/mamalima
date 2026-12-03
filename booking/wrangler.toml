@@ -1,0 +1,7 @@
+# Cloudflare Workers の設定
+# name は既存の Worker（mamalima-booking）と同じです。
+# ※ 本番への deploy は、既存コードのバックアップ後に、ご本人の確認を取ってから行います。
+name = "mamalima-booking"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
