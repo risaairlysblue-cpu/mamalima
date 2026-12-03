@@ -1,47 +1,48 @@
-// レッスンの内容（試作用データ）
+// レッスンの内容
+// 日程は、ホームページのカレンダー（リポジトリの data/events.json）から自動で作ります。
+// カレンダーに予定を追加して公開し直すと、予約ページにも反映されます。
 // ※ 将来は管理画面＋データベース（D1）から読み込む予定です。
-//    それまでは、ここを書き換えると表示が変わります。
 //
-// slots の書き方: { date: '2026-12-16', times: ['10:00'] }
-//   date は日本時間の日付、times は開始時刻（24時間表記）。
-// sample: true の日程は「表示確認用の仮日程」として注意書き付きで表示します。
+// calendar: カレンダーのどの予定をこのレッスンの日程として使うか
+
+import events from '../../data/events.json' with { type: 'json' };
 
 export const menus = [
   {
     id: 'free',
     name: '無料発達相談',
     price: '無料',
-    duration: '所要時間は調整中',
-    slots: [],
+    duration: '30分',
   },
   {
     id: 'group',
     name: 'グループレッスン',
     price: '6,000円（税込）',
     duration: '90分',
-    slots: [],
+    calendar: (e) => e.kind === 'group',
   },
   {
     id: 'personal',
     name: 'マンツーマン単発レッスン',
     price: '12,000円（税込）',
     duration: '90分',
-    sample: true,
-    slots: [
-      { date: '2026-12-14', times: ['10:00', '13:00'] },
-      { date: '2026-12-20', times: ['10:00'] },
-    ],
+    calendar: (e) => e.kind === 'private',
   },
   {
     id: 'photo',
     name: 'クリスマスフォト × ベビマ',
-    price: '3,000円・当日現金払い',
-    duration: '120分',
-    place: '高田の箱',
-    capacity: '定員4組',
-    slots: [{ date: '2026-12-16', times: ['10:00'], end: '12:00' }],
+    price: '3,000円（撮影データ込み）・当日現金払い',
+    duration: '10:00〜11:45（体験会は10:30〜11:00）',
+    place: '奈良おもちゃ美術館 多目的室2（三郷町）',
+    capacity: '定員4組（前半2組・後半2組）',
+    bring: '持ち物：バスタオル1枚、いつものお出かけセット',
+    calendar: (e) => e.kind === 'collab' && e.title.includes('フォトベビマ'),
     extraQuestions: [
-      { id: 'shoot', label: '撮影のご希望', options: ['前半を希望', '後半を希望', 'どちらでも大丈夫'] },
+      {
+        id: 'shoot',
+        label: '撮影のご希望',
+        options: ['前半（10:00〜10:20）', '後半（11:10〜11:45）', 'どちらでも大丈夫'],
+      },
     ],
   },
   {
@@ -49,20 +50,43 @@ export const menus = [
     name: '3ヶ月継続サポート',
     price: '月額 30,000円（税込）／一括 90,000円',
     duration: '90分レッスン 月1回＋オンライン相談30分 月2回（日程は個別に調整します）',
-    slots: [],
   },
   {
     id: 'massage',
     name: 'マッサージのみのレッスン',
     price: '3,000円（税込）',
     duration: '60分',
-    slots: [],
   },
   {
     id: 'aroma',
-    name: 'アロマ講座',
-    price: '料金は調整中',
-    duration: '所要時間は調整中',
-    slots: [],
+    name: 'ベビー・キッズアロマ認定講師講座',
+    price: '34,100円（税込）',
+    duration: '日程はキット郵送のため1〜2週間先でご予約ください',
+    calendar: (e) => e.kind === 'aroma',
   },
 ];
+
+// 'AM 10:00〜11:30' → '10:00〜11:30'
+const cleanTime = (t) => String(t || '').replace(/^(AM|PM)\s*/, '').trim();
+
+// 日本時間の「今日」を 'YYYY-MM-DD' で返す
+export function todayJst(now = new Date()) {
+  return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
+}
+
+// レッスンの日程（明日以降）をカレンダーから作る
+// 戻り値: [{ date, remaining, times: [{ label, full }] }]
+export function slotsFor(menu, today = todayJst(), list = events) {
+  if (!menu.calendar) return [];
+  return list
+    .filter((e) => menu.calendar(e) && e.date > today)
+    .sort((a, b) => a.date.localeCompare(b.date))
+    .map((e) => {
+      const soldOut = e.remaining === 0;
+      const times = e.sessions
+        ? e.sessions.map((s) => ({ label: cleanTime(s.time), full: !!s.full }))
+        : [{ label: cleanTime(e.time), full: soldOut }];
+      return { date: e.date, remaining: e.remaining, times: times.filter((t) => t.label) };
+    })
+    .filter((s) => s.times.length);
+}

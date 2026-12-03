@@ -3,7 +3,7 @@
 // 日付の自動表記・404ページ・テストを追加したものです。
 // まだ予約の受付・保存はしません（フォームは無効化されています）。
 
-import { menus } from './menus.js';
+import { menus, slotsFor, todayJst } from './menus.js';
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -33,8 +33,8 @@ h2{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;border-left:4px solid
 .lead{text-align:center;font-size:15px;margin:0 0 4px}
 .notice{background:var(--pink);color:#8a5850;padding:10px 12px;border-radius:8px;font-size:13px}
 .times{display:flex;gap:12px;flex-wrap:wrap}
-.slot{min-width:136px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--text);font:inherit;font-size:18px;cursor:pointer}
-.slot[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
+.slot{min-width:150px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--text);font:inherit;font-size:18px;cursor:pointer}
+.slot small{display:block;font-size:12px;line-height:1.2}.slot:disabled{background:#f3f0ea;color:#9a8f88;cursor:not-allowed}.left{margin-left:10px;font-size:13px;font-weight:400;color:var(--rose)}.slot[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .slot:focus-visible,.menu:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #selected{text-align:center;font-weight:600;min-height:1.8em;margin-top:18px}
 form{background:var(--beige);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:20px}
@@ -77,17 +77,19 @@ function listPage() {
   return page('MamaLima ご予約', `<h1>レッスンのご予約</h1><p class="lead">ご希望のレッスンをお選びください。</p>${items}`);
 }
 
-function slotsHtml(m) {
-  return m.slots
+function slotsHtml(slots) {
+  return slots
     .map((s) => {
       const day = jpDate(s.date);
       const btns = s.times
-        .map((t) => {
-          const text = s.end ? `${t}〜${s.end}` : `${t}〜`;
-          return `<button type="button" class="slot" aria-pressed="false" data-label="${esc(day + ' ' + text)}">${esc(text)}</button>`;
-        })
+        .map((t) =>
+          t.full
+            ? `<button type="button" class="slot" disabled>${esc(t.label)}<small>満席</small></button>`
+            : `<button type="button" class="slot" aria-pressed="false" data-label="${esc(day + ' ' + t.label)}">${esc(t.label)}</button>`,
+        )
         .join('');
-      return `<h2>${esc(day)}</h2><div class="times">${btns}</div>`;
+      const left = s.remaining > 0 ? `<span class="left">残り${s.remaining}席</span>` : '';
+      return `<h2>${esc(day)}${left}</h2><div class="times">${btns}</div>`;
     })
     .join('');
 }
@@ -104,16 +106,16 @@ function formHtml(m) {
   return `<form onsubmit="return false"><div class="names"><div><label for="ln">姓</label><input id="ln" disabled></div><div><label for="fn">名</label><input id="fn" disabled></div></div><label for="em">メールアドレス</label><input id="em" type="email" disabled><label for="tel">電話番号</label><input id="tel" type="tel" disabled><label for="kn">お子さまのお名前</label><input id="kn" disabled><label for="age">お子さまの月齢</label><input id="age" disabled placeholder="例：7ヶ月"><label for="memo">いま気になっていること（任意）</label><textarea id="memo" rows="4" disabled placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"></textarea>${extra}<fieldset><legend>MamaLimaのご利用は初めてですか？</legend><label class="radio"><input type="radio" name="first">はい、初めてです</label><label class="radio"><input type="radio" name="first">いいえ、2回目以降です</label></fieldset><button class="submit" disabled>予約受付の準備中です</button><p class="after">ご予約が確定しましたら、ご案内をお送りします。</p></form>`;
 }
 
-function lessonPage(m) {
-  const info = [m.place, m.capacity].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
-  const slots = slotsHtml(m);
+function lessonPage(m, today) {
+  const info = [m.place, m.capacity, m.bring].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
+  const slots = slotsHtml(slotsFor(m, today));
   const body =
     `<a href="/">‹ レッスン一覧</a><h1>${esc(m.name)}</h1>` +
     `<p class="lead">${esc(m.duration)} ／ ${esc(m.price)}</p>` +
     (info ? `<ul class="info">${info}</ul>` : '') +
     (slots
-      ? `<p class="lead">ご希望の日時をお選びください。</p>${m.sample ? '<p class="notice">以下は表示確認用の仮日程です。</p>' : ''}${slots}`
-      : '<p class="notice">日程は準備中です。決まりしだいお知らせします。</p>') +
+      ? `<p class="lead">ご希望の日時をお選びください。</p>${slots}`
+      : '<p class="notice">ただいまご予約いただける日程はありません。日程が決まりしだい、公式LINEでお知らせします。</p>') +
     `<p id="selected" aria-live="polite"></p>${formHtml(m)}`;
   return page(`${m.name} | MamaLima ご予約`, body);
 }
@@ -132,6 +134,6 @@ export default {
     if (path === '/') return listPage();
     const hit = path.match(/^\/lesson\/([a-z0-9-]+)$/);
     const m = hit && menus.find((x) => x.id === hit[1]);
-    return m ? lessonPage(m) : notFound();
+    return m ? lessonPage(m, todayJst()) : notFound();
   },
 };
