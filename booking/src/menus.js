@@ -17,15 +17,15 @@ export const menus = [
   {
     id: 'group',
     name: 'グループレッスン',
-    price: '初回 3,000円／通常 6,000円',
-    duration: '所要時間は調整中',
+    price: '6,000円（税込）',
+    duration: '90分',
     slots: [],
   },
   {
     id: 'personal',
-    name: '個別レッスン',
-    price: '12,000円',
-    duration: '所要時間は調整中',
+    name: 'マンツーマン単発レッスン',
+    price: '12,000円（税込）',
+    duration: '90分',
     sample: true,
     slots: [
       { date: '2026-12-14', times: ['10:00', '13:00'] },
@@ -46,16 +46,16 @@ export const menus = [
   },
   {
     id: 'support',
-    name: '3ヶ月サポート',
-    price: '月額 30,000円',
-    duration: '日程は個別に調整します',
+    name: '3ヶ月継続サポート',
+    price: '月額 30,000円（税込）／一括 90,000円',
+    duration: '90分レッスン 月1回＋オンライン相談30分 月2回（日程は個別に調整します）',
     slots: [],
   },
   {
     id: 'massage',
-    name: 'ベビーマッサージ',
-    price: '料金は調整中',
-    duration: '所要時間は調整中',
+    name: 'マッサージのみのレッスン',
+    price: '3,000円（税込）',
+    duration: '60分',
     slots: [],
   },
   {

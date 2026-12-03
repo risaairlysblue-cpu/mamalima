@@ -19,41 +19,42 @@ export function jpDate(iso) {
 }
 
 const css = `
-:root{--paper:#fffdf9;--beige:#f4ede5;--accent:#c49c85;--mocha:#96765f;--text:#59463d;--soft:#876b59;--line:#e2d4c6}
+/* 色はホームページ（css/style.css）と同じ */
+:root{--paper:#fffdf9;--beige:#faf7f2;--accent:#c9968a;--rose:#9d5948;--text:#5e554e;--soft:#857a72;--line:#e6d8d0;--pink:#f2dcd6}
 *{box-sizing:border-box}
 body{margin:0;background:var(--paper);color:var(--text);font:16px/1.8 "Noto Sans JP",system-ui,"Hiragino Sans","Yu Gothic",sans-serif}
 main{max-width:620px;margin:auto;padding:16px 16px 40px}
 header{text-align:center;padding:20px 0 18px}
-.brand{font:36px Georgia,serif;color:var(--mocha);letter-spacing:2px;text-decoration:none}
+.brand{font:36px Georgia,serif;color:var(--rose);letter-spacing:2px;text-decoration:none}
 header p{font-size:13px;margin:4px 0 0}
 h1{text-align:center;font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;font-size:24px;line-height:1.5;margin:22px 0 10px}
-h2{border-left:4px solid var(--accent);padding-left:12px;font-size:19px;margin:26px 0 12px}
+h2{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif;border-left:4px solid var(--accent);padding-left:12px;font-size:19px;margin:26px 0 12px}
 .center{text-align:center}
 .lead{text-align:center;font-size:15px;margin:0 0 4px}
-.notice{background:#f5ece3;padding:10px 12px;border-radius:8px;font-size:13px}
+.notice{background:var(--pink);color:#8a5850;padding:10px 12px;border-radius:8px;font-size:13px}
 .times{display:flex;gap:12px;flex-wrap:wrap}
-.slot{min-width:136px;padding:14px 18px;background:#fff;border:1px solid #e3d6c8;border-radius:14px;color:var(--text);font:inherit;font-size:18px;cursor:pointer}
-.slot[aria-pressed=true]{background:var(--mocha);color:#fff;border-color:var(--mocha)}
+.slot{min-width:136px;padding:14px 18px;background:#fff;border:1px solid var(--line);border-radius:14px;color:var(--text);font:inherit;font-size:18px;cursor:pointer}
+.slot[aria-pressed=true]{background:var(--accent);color:#fff;border-color:var(--accent)}
 .slot:focus-visible,.menu:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 #selected{text-align:center;font-weight:600;min-height:1.8em;margin-top:18px}
-form{background:var(--beige);border-radius:20px;padding:22px;margin-top:20px}
+form{background:var(--beige);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:20px}
 label,legend{display:block;margin:15px 0 5px;padding:0}
 fieldset{border:0;margin:0;padding:0}
-input,textarea{width:100%;border:1px solid #e3d6c8;background:#fff;border-radius:10px;padding:13px;font:inherit;color:var(--text)}
+input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px;font:inherit;color:var(--text)}
 .names{display:flex;gap:12px}.names>div{flex:1;min-width:0}
 .radio{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:17px}
-.radio input{width:22px;height:22px;margin:0;accent-color:var(--mocha)}
-.submit{width:100%;border:0;border-radius:30px;padding:16px;margin-top:24px;background:#b59b89;color:#fff;font:inherit;font-size:17px}
+.radio input{width:22px;height:22px;margin:0;accent-color:var(--accent)}
+.submit{width:100%;border:0;border-radius:30px;padding:16px;margin-top:24px;background:var(--accent);color:#fff;font:inherit;font-size:17px}
 .after{text-align:center;font-size:13px;margin-top:14px}
 .menu{display:block;text-decoration:none;color:inherit;border:1px solid var(--line);background:#fff;border-radius:14px;padding:18px;margin:12px 0}
 .menu span{display:block;font-size:14px;color:var(--soft)}
 .info{list-style:none;padding:0;margin:0 0 6px;text-align:center;font-size:14px;color:var(--soft)}
-a{color:var(--soft)}
+a{color:var(--rose)}
 footer{text-align:center;font-size:12px;margin-top:28px}
 `;
 
 function page(title, body, status = 200) {
-  const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title><style>${css}</style></head><body><main><header><a class="brand" href="/">MamaLima</a><p>赤ちゃんの育ちに寄り添う場所</p></header><p class="notice">試作画面です。実際の予約・個人情報の入力はまだできません。</p>${body}<footer>© MamaLima</footer></main><script>${script}</script></body></html>`;
+  const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,nofollow"><title>${esc(title)}</title><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;600&family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet"><style>${css}</style></head><body><main><header><a class="brand" href="/">MamaLima</a><p>赤ちゃんの育ちに寄り添う場所</p></header><p class="notice">試作画面です。実際の予約・個人情報の入力はまだできません。</p>${body}<footer>© MamaLima</footer></main><script>${script}</script></body></html>`;
   return new Response(html, {
     status,
     headers: {
