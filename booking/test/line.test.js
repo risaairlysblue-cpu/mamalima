@@ -122,3 +122,36 @@ test('保管期間（予約日から1年）を過ぎた予約は削除される'
   assert.equal(r.deleted, 1);
   assert.deepEqual(DB.raw.prepare('SELECT request_id FROM bookings ORDER BY id').all().map((x) => x.request_id), ['r2', 'r3']);
 });
+
+// ---------- Gmail 通知 ----------
+import { mailReady } from '../src/mail.js';
+const MAIL_URL = 'https://script.google.com/macros/s/abc/exec?key=' + 'a'.repeat(64);
+
+test('予約が入ると Gmail にも通知（連絡先・相談内容入り、返信先はお客さま）', async () => {
+  const t = setup();
+  t.env.NOTIFY_MAIL_URL = MAIL_URL;
+  t.env.DB.raw.exec("INSERT INTO settings (key, value) VALUES ('line_notify_to', 'U-risa')");
+  const mails = [];
+  const fetcher = async (url, init) => {
+    if (url === MAIL_URL) { mails.push(JSON.parse(init.body)); return new Response('{"ok":true}'); }
+    return t.fetcher(url, init);
+  };
+  const form = {
+    slot: '2099-01-05|11:00〜11:30', lastName: '山田', firstName: '花子', email: 'hanako@example.com', tel: '090-1234-5678',
+    childName: 'たろう', childAge: '7ヶ月', memo: '片足ハイハイ', firstTime: 'yes', agree: 'yes', rid: '00000000-0000-4000-8000-000000000009',
+  };
+  const res = await worker.fetch(new Request(ORIGIN + '/lesson/free', { method: 'POST', body: new URLSearchParams(form), headers: { Origin: ORIGIN } }), t.env, {}, fetcher);
+  assert.equal(res.status, 200);
+  assert.equal(mails.length, 1);
+  assert.equal(mails[0].replyTo, 'hanako@example.com');
+  assert.ok(mails[0].subject.includes('1月5日（月） 11:00〜11:30'));
+  for (const s of ['090-1234-5678', 'hanako@example.com', '片足ハイハイ', 'たろう（7ヶ月）', 'https://booking.test/admin']) assert.ok(mails[0].body.includes(s), s);
+  assert.ok(t.sent.some((x) => x.url.endsWith('/push')), 'LINEにも届く');
+});
+
+test('メールの設定がない・まちがっているときは送らない', () => {
+  assert.equal(mailReady({}), false);
+  assert.equal(mailReady({ NOTIFY_MAIL_URL: 'https://evil.example/?key=' + 'a'.repeat(64) }), false);
+  assert.equal(mailReady({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }), false);
+  assert.equal(mailReady({ NOTIFY_MAIL_URL: MAIL_URL }), true);
+});

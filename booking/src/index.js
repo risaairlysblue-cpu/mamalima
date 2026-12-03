@@ -8,6 +8,7 @@ import { menus, menuById, slotsFor, baseSeats, todayJst, fallbackEvents, CALENDA
 import { isAccepting, confirmedBookings, insertBooking, findByRequestId, deleteExpired } from './db.js';
 import { handleAdmin } from './admin.js';
 import { handleWebhook, notifyAdmin } from './line.js';
+import { sendMail } from './mail.js';
 import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
 
 export { esc, jpDate };
@@ -170,6 +171,29 @@ export function notifyText(m, b, origin) {
   );
 }
 
+// Gmail への通知文（ご本人への返信がしやすいよう、連絡先と相談内容も入れる）
+export function mailContent(m, b, origin) {
+  const extra = Object.entries(b.answers || {})
+    .map(([k, val]) => {
+      const q = (m.extraQuestions || []).find((x) => x.id === k);
+      return q ? `${q.label}：${val}\n` : '';
+    })
+    .join('');
+  return {
+    subject: `【MamaLima予約】${jpDate(b.date)} ${b.time} ${m.name}（${b.lastName} ${b.firstName} さま）`,
+    replyTo: b.email,
+    body:
+      `新しいご予約が入りました。\n\n` +
+      `■ レッスン：${m.name}\n■ 日時：${jpDate(b.date)} ${b.time}\n\n` +
+      `お名前：${b.lastName} ${b.firstName} さま\nメール：${b.email}\n電話番号：${b.tel}\n` +
+      `お子さま：${b.childName}（${b.childAge}）\nご利用：${b.firstTime === 'yes' ? '初めて' : '2回目以降'}\n` +
+      extra +
+      `いま気になっていること：${b.memo || '（なし）'}\n\n` +
+      `このメールに返信すると、${b.lastName}さまへの返信になります。\n` +
+      `キャンセルは管理画面から：${origin}/admin\n`,
+  };
+}
+
 async function handleBooking(request, env, m, fetcher, ctx) {
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
   const db = env.DB;
@@ -216,7 +240,11 @@ async function handleBooking(request, env, m, fetcher, ctx) {
     return again('選ばれた日時は、ほかの方のご予約が入りました。別の日時をお選びください。', 409);
   }
   // LINE通知は裏で送る（失敗しても予約は完了）
-  const sending = notifyAdmin(env, fetcher, notifyText(m, booking, new URL(request.url).origin));
+  const origin = new URL(request.url).origin;
+  const sending = Promise.all([
+    notifyAdmin(env, fetcher, notifyText(m, booking, origin)),
+    sendMail(env, fetcher, mailContent(m, booking, origin)),
+  ]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(sending);
   else await sending;
   return donePage(m, booking);

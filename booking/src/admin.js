@@ -8,6 +8,7 @@ import { isAccepting, setSetting, listBookings, cancelBooking, recentFailures, r
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
+import { mailReady, sendMail } from './mail.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -77,6 +78,13 @@ async function lineBox(env) {
   );
 }
 
+function mailBox(env) {
+  if (!mailReady(env)) {
+    return '<div class="card"><strong>メール通知：未設定</strong><p style="margin:6px 0 0;font-size:13px">Google Apps Script の設定（NOTIFY_MAIL_URL）を登録すると、Gmail にも届きます。</p></div>';
+  }
+  return '<div class="card"><div class="row"><span>メール通知：<strong>設定済み</strong></span><form method="post" action="/admin/mail/test"><button class="small-btn">テストメールを送る</button></form></div></div>';
+}
+
 async function dashboard(env, view, flash) {
   const db = env.DB;
   const today = todayJst();
@@ -105,6 +113,7 @@ async function dashboard(env, view, flash) {
     `<input type="hidden" name="value" value="${accepting ? 'off' : 'on'}"><button class="small-btn">${accepting ? '受付を停止する' : '受付を開始する'}</button></form></div>` +
     `<p style="margin:8px 0 0;font-size:13px">日程は、ホームページのカレンダーから自動で表示されます。</p></div>` +
     (await lineBox(env)) +
+    mailBox(env) +
     `<div class="row" style="margin-top:14px"><span>${past ? '過去90日の予約' : '今日以降の予約'}</span>` +
     `<a href="/admin${past ? '' : '?view=past'}">${past ? '今日以降の予約を見る' : '過去の予約を見る'}</a></div>` +
     (list || `<p class="center" style="margin:30px 0">${past ? '過去90日の予約はありません。' : 'まだ予約はありません。'}</p>`) +
@@ -113,7 +122,7 @@ async function dashboard(env, view, flash) {
   return page('管理画面 | MamaLima', body, { wide: true });
 }
 
-const FLASH = { linesent: 'テスト通知を送りました。LINEに届いたか確認してください。', linefail: 'テスト通知を送れませんでした。LINEの設定（トークン・通知先）を確認してください。', unlinked: 'LINE通知を解除しました。', code: '登録コードを発行しました。', on: '予約受付を開始しました。', off: '予約受付を停止しました。', cancelled: 'キャンセルにしました。', notfound: 'その予約は見つからないか、すでにキャンセル済みです。' };
+const FLASH = { mailsent: 'テストメールを送りました。Gmailに届いたか確認してください（迷惑メールフォルダもご確認ください）。', mailfail: 'テストメールを送れませんでした。Apps Script の設定を確認してください。', linesent: 'テスト通知を送りました。LINEに届いたか確認してください。', linefail: 'テスト通知を送れませんでした。LINEの設定（トークン・通知先）を確認してください。', unlinked: 'LINE通知を解除しました。', code: '登録コードを発行しました。', on: '予約受付を開始しました。', off: '予約受付を停止しました。', cancelled: 'キャンセルにしました。', notfound: 'その予約は見つからないか、すでにキャンセル済みです。' };
 
 export async function handleAdmin(request, env, path, fetcher) {
   const secret = env.ADMIN_PASSWORD;
@@ -163,6 +172,10 @@ export async function handleAdmin(request, env, path, fetcher) {
   if (path === '/admin/line/test') {
     const ok = await notifyAdmin(env, fetcher, '【テスト】MamaLima 予約通知のテストです。新しい予約が入ると、このようにお知らせします。');
     return redirect(`/admin?done=${ok ? 'linesent' : 'linefail'}`);
+  }
+  if (path === '/admin/mail/test') {
+    const ok = await sendMail(env, fetcher, { subject: '【テスト】MamaLima 予約通知', body: 'MamaLima 予約通知のテストメールです。\n新しい予約が入ると、このようにお知らせします。' });
+    return redirect(`/admin?done=${ok ? 'mailsent' : 'mailfail'}`);
   }
   if (path === '/admin/line/unlink') {
     await unlink(db);
