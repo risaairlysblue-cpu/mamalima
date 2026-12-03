@@ -155,3 +155,11 @@ test('メールの設定がない・まちがっているときは送らない',
   assert.equal(mailReady({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }), false);
   assert.equal(mailReady({ NOTIFY_MAIL_URL: MAIL_URL }), true);
 });
+
+test('実行ログの時刻や「情報」ごとコピーしても、URL部分を読み取れる', async () => {
+  const { mailUrl, mailMisconfigured } = await import('../src/mail.js');
+  assert.equal(mailUrl({ NOTIFY_MAIL_URL: `午後10:40:12\t情報\t${MAIL_URL}\n` }), MAIL_URL);
+  assert.equal(mailUrl({ NOTIFY_MAIL_URL: ` ${MAIL_URL} ` }), MAIL_URL);
+  assert.equal(mailMisconfigured({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }), true);
+  assert.equal(mailMisconfigured({}), false);
+});

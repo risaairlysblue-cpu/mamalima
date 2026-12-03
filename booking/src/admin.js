@@ -8,7 +8,7 @@ import { isAccepting, setSetting, listBookings, cancelBooking, recentFailures, r
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
-import { mailReady, sendMail } from './mail.js';
+import { mailReady, mailMisconfigured, sendMail } from './mail.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -79,6 +79,9 @@ async function lineBox(env) {
 }
 
 function mailBox(env) {
+  if (mailMisconfigured(env)) {
+    return '<div class="card"><strong>メール通知：登録の形式が違うようです</strong><p style="margin:6px 0 0;font-size:13px">NOTIFY_MAIL_URL には、Apps Script の実行ログに出た「https://script.google.com/macros/s/…/exec?key=…」の部分を登録してください。</p></div>';
+  }
   if (!mailReady(env)) {
     return '<div class="card"><strong>メール通知：未設定</strong><p style="margin:6px 0 0;font-size:13px">Google Apps Script の設定（NOTIFY_MAIL_URL）を登録すると、Gmail にも届きます。</p></div>';
   }
