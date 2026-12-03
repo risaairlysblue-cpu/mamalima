@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker, { esc, jpDate } from '../src/index.js';
-import { menus, slotsFor, todayJst } from '../src/menus.js';
+import { menus, slotsFor, todayJst, splitSession } from '../src/menus.js';
 
 // テストではホームページに通信せず、公開時点のコピーを使う
 const offline = async () => { throw new Error('offline'); };
@@ -49,7 +49,7 @@ test('カレンダーから日程を作る（今日以前は出さない・日�
   assert.deepEqual(s[1].times, [{ label: '10:00〜11:30', full: true }, { label: '13:00〜14:30', full: false }]);
   const group = menus.find((m) => m.id === 'group');
   assert.equal(slotsFor(group, '2026-12-03', cal)[0].times[0].full, true);
-  assert.deepEqual(slotsFor(menus.find((m) => m.id === 'massage'), '2026-12-03', cal), []);
+  assert.deepEqual(slotsFor(menus.find((m) => m.id === 'aroma'), '2026-12-03', cal), []);
 });
 
 test('日本時間の今日', () => {
@@ -58,7 +58,7 @@ test('日本時間の今日', () => {
 });
 
 test('フォームは無効化されていて送信できない', async () => {
-  const html = await (await get('/lesson/massage')).text();
+  const html = await (await get('/lesson/group', 'GET', async () => new Response('[]'))).text();
   assert.ok(html.includes('ご予約いただける日程はありません'));
   assert.match(html, /<button class="submit" disabled>/);
 });
@@ -92,5 +92,35 @@ test('ホームページが読めないときは公開時点のコピーを使�
   const res = await get('/lesson/group', 'GET', async () => new Response('err', { status: 500 }));
   assert.equal(res.headers.get('X-Calendar-Source'), 'fallback');
   assert.equal(res.status, 200);
+});
+
+const menu = (id) => menus.find((m) => m.id === id);
+
+test('個別レッスンの枠をレッスンの長さで区切る', () => {
+  assert.deepEqual(splitSession('10:00〜11:30', 30), ['10:00〜10:30', '10:30〜11:00', '11:00〜11:30']);
+  assert.deepEqual(splitSession('10:00〜11:30', 60), ['10:00〜11:00']);
+  assert.deepEqual(splitSession('13:00〜14:30', 90), ['13:00〜14:30']);
+});
+
+test('無料相談・マッサージ・3ヶ月サポートは個別レッスンの日に出る', () => {
+  const day = [{ date: '2026-12-07', kind: 'private', sessions: [{ time: 'AM 10:00〜11:30' }, { time: 'PM 13:00〜14:30', full: true }] }];
+  const free = slotsFor(menu('free'), '2026-12-03', day);
+  assert.deepEqual(free[0].times.map((t) => t.label), ['10:00〜10:30', '10:30〜11:00', '11:00〜11:30', '13:00〜13:30', '13:30〜14:00', '14:00〜14:30']);
+  assert.deepEqual(free[0].times.map((t) => t.full), [false, false, false, true, true, true]);
+  assert.deepEqual(slotsFor(menu('massage'), '2026-12-03', day)[0].times.map((t) => t.label), ['10:00〜11:00', '13:00〜14:00']);
+  assert.deepEqual(slotsFor(menu('support'), '2026-12-03', day)[0].times.map((t) => t.label), ['10:00〜11:30', '13:00〜14:30']);
+});
+
+test('無料相談30分が埋まると、重なる3ヶ月サポート等は選べない', () => {
+  const day = [{ date: '2026-12-07', kind: 'private', sessions: [{ time: 'AM 10:00〜11:30' }, { time: 'PM 13:00〜14:30' }] }];
+  const booked = [{ date: '2026-12-07', time: '10:30〜11:00' }];
+  const fullOf = (id) => slotsFor(menu(id), '2026-12-03', day, booked)[0].times.map((t) => t.full);
+  assert.deepEqual(fullOf('support'), [true, false]);
+  assert.deepEqual(fullOf('personal'), [true, false]);
+  assert.deepEqual(fullOf('massage'), [true, false]);
+  assert.deepEqual(fullOf('free'), [false, true, false, false, false, false]);
+  // 別の日の予約は影響しない
+  const other = [{ date: '2026-12-08', time: '10:00〜11:30' }];
+  assert.deepEqual(slotsFor(menu('support'), '2026-12-03', day, other)[0].times.map((t) => t.full), [false, false]);
 });
 

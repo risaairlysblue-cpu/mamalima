@@ -121,7 +121,7 @@ function formHtml(m) {
 }
 
 function lessonPage(m, today, events) {
-  const info = [m.place, m.capacity, m.bring].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
+  const info = [m.place, m.capacity, m.bring, m.note].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
   const slots = slotsHtml(slotsFor(m, today, events));
   const body =
     `<a href="/">‹ レッスン一覧</a><h1>${esc(m.name)}</h1>` +

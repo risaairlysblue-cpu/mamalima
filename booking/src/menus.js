@@ -18,6 +18,8 @@ export const menus = [
     name: '無料発達相談',
     price: '無料',
     duration: '30分',
+    calendar: (e) => e.kind === 'private',
+    minutes: 30,
   },
   {
     id: 'group',
@@ -32,6 +34,7 @@ export const menus = [
     price: '12,000円（税込）',
     duration: '90分',
     calendar: (e) => e.kind === 'private',
+    minutes: 90,
   },
   {
     id: 'photo',
@@ -54,13 +57,18 @@ export const menus = [
     id: 'support',
     name: '3ヶ月継続サポート',
     price: '月額 30,000円（税込）／一括 90,000円',
-    duration: '90分レッスン 月1回＋オンライン相談30分 月2回（日程は個別に調整します）',
+    duration: '90分レッスン 月1回＋オンライン相談30分 月2回',
+    note: 'ここでは初回レッスン（90分）の日時をお選びください。2回目以降は個別に調整します。',
+    calendar: (e) => e.kind === 'private',
+    minutes: 90,
   },
   {
     id: 'massage',
     name: 'マッサージのみのレッスン',
     price: '3,000円（税込）',
     duration: '60分',
+    calendar: (e) => e.kind === 'private',
+    minutes: 60,
   },
   {
     id: 'aroma',
@@ -74,23 +82,61 @@ export const menus = [
 // 'AM 10:00〜11:30' → '10:00〜11:30'
 const cleanTime = (t) => String(t || '').replace(/^(AM|PM)\s*/, '').trim();
 
+// '10:00' ⇔ 600（分）
+const toMin = (hm) => {
+  const [h, m] = hm.split(':').map(Number);
+  return h * 60 + m;
+};
+const toHm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
+
+// '10:00〜11:30' → { start: 600, end: 690 }（読めなければ null）
+export function parseRange(label) {
+  const m = String(label).match(/(\d{1,2}:\d{2})\s*[〜~～-]\s*(\d{1,2}:\d{2})/);
+  return m ? { start: toMin(m[1]), end: toMin(m[2]) } : null;
+}
+
+// 個別レッスンの枠（例 10:00〜11:30）を、レッスンの長さで区切る
+// 30分 → 10:00〜10:30 / 10:30〜11:00 / 11:00〜11:30、60分 → 10:00〜11:00、90分 → 10:00〜11:30
+export function splitSession(label, minutes) {
+  const r = parseRange(label);
+  if (!r || !minutes) return [label];
+  const out = [];
+  for (let t = r.start; t + minutes <= r.end; t += minutes) out.push(`${toHm(t)}〜${toHm(t + minutes)}`);
+  return out;
+}
+
+// 2つの時間帯が重なっているか
+const overlaps = (a, b) => a && b && a.start < b.end && b.start < a.end;
+
 // 日本時間の「今日」を 'YYYY-MM-DD' で返す
 export function todayJst(now = new Date()) {
   return new Date(now.getTime() + 9 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
 // レッスンの日程（明日以降）をカレンダーから作る
+// bookings: 入っている予約 [{ date: '2026-12-07', time: '10:30〜11:00' }]
+//   個別レッスンの日は講師が1人なので、どのレッスンの予約でも
+//   時間が重なる枠は、ほかのレッスンでも選べなくなります。
+//   （例：無料相談 10:30〜11:00 が埋まると、同じ枠の3ヶ月サポート 10:00〜11:30 は選べない）
 // 戻り値: [{ date, remaining, times: [{ label, full }] }]
-export function slotsFor(menu, today = todayJst(), list = fallbackEvents) {
+export function slotsFor(menu, today = todayJst(), list = fallbackEvents, bookings = []) {
   if (!menu.calendar) return [];
   return list
     .filter((e) => e && typeof e.date === 'string' && menu.calendar(e) && e.date > today)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((e) => {
-      const soldOut = e.remaining === 0;
-      const times = e.sessions
-        ? e.sessions.map((s) => ({ label: cleanTime(s.time), full: !!s.full }))
-        : [{ label: cleanTime(e.time), full: soldOut }];
+      const taken = bookings.filter((b) => b.date === e.date).map((b) => parseRange(b.time));
+      let times;
+      if (e.sessions) {
+        times = e.sessions.flatMap((s) =>
+          splitSession(cleanTime(s.time), menu.minutes).map((label) => ({
+            label,
+            full: !!s.full || taken.some((t) => overlaps(t, parseRange(label))),
+          })),
+        );
+      } else {
+        times = [{ label: cleanTime(e.time), full: e.remaining === 0 }];
+      }
       return { date: e.date, remaining: e.remaining, times: times.filter((t) => t.label) };
     })
     .filter((s) => s.times.length);
