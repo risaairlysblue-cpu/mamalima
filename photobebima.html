@@ -1,0 +1,629 @@
+<!DOCTYPE html>
+
+<html lang="ja">
+<head>
+<meta charset="utf-8"/>
+<meta content="width=device-width, initial-scale=1, viewport-fit=cover" name="viewport"/>
+<meta content="light dark" name="color-scheme"/>
+<link href="data:," rel="icon"/>
+<title>12/16 フォトベビマ｜クリスマスフォト × からだづくりベビマ体験会</title>
+<meta content="12月16日（水）奈良おもちゃ美術館で開催。クリスマスフォトブースでの親子撮影と、わが子の「今」が分かる30分からだづくりベビマ体験会。定員4組・参加費3,000円（撮影データ込み）。" name="description"/>
+<link href="https://fonts.googleapis.com" rel="preconnect"/>
+<link crossorigin="" href="https://fonts.gstatic.com" rel="preconnect"/>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&amp;family=Noto+Sans+JP:wght@400;500;700&amp;display=swap" rel="stylesheet"/>
+<style>
+      :root{
+        --cream:#FAF7F2;
+        --paper:#FFFDF9;
+        --pink:#C9968A;
+        --pink-deep:#B07A6E;
+        --pink-soft:#F6E9E4;
+        --sage:#A8B89A;
+        --sage-deep:#7E9370;
+        --sage-soft:#EDF2E7;
+        --brown:#5C4033;
+        --brown-soft:#8A6A58;
+        --ink:#4A3428;
+        --line:#EADFD2;
+        --gold:#C9A24B;
+        --cta:#06C755;
+        --shadow:0 10px 30px rgba(92,64,51,.10);
+      }
+      @media (prefers-color-scheme: dark){
+        :root{
+          --cream:#241B16;
+          --paper:#2E231C;
+          --pink-soft:#3D2B26;
+          --sage-soft:#2C3324;
+          --ink:#F3E9DF;
+          --brown:#F3E9DF;
+          --brown-soft:#D8C3B2;
+          --line:#4A3A2F;
+          --shadow:0 10px 30px rgba(0,0,0,.35);
+        }
+      }
+      *{box-sizing:border-box}
+      html{scroll-behavior:smooth}
+      body{
+        margin:0;background:var(--cream);color:var(--ink);
+        font-family:"Noto Sans JP",system-ui,sans-serif;
+        font-size:16px;line-height:1.85;-webkit-font-smoothing:antialiased;
+      }
+      img{max-width:100%;display:block}
+      h1,h2,h3,.maru{font-family:"Zen Maru Gothic","Noto Sans JP",sans-serif}
+      .wrap{max-width:680px;margin:0 auto;padding:0 20px}
+      section{padding:52px 0 8px}
+      /* ---------- hero ---------- */
+      .hero{padding:34px 0 10px;text-align:center;position:relative;overflow:hidden}
+      .hero .dots{position:absolute;inset:0;pointer-events:none;opacity:.55}
+      .hero .dots i{position:absolute;border-radius:50%}
+      .collab{display:inline-block;font-family:"Zen Maru Gothic",sans-serif;font-weight:700;
+        color:var(--pink-deep);letter-spacing:.08em;font-size:.86rem;margin-bottom:10px}
+      .hero h1{font-size:2.6rem;font-weight:900;color:var(--brown);margin:0;line-height:1.25;letter-spacing:.04em}
+      .hero .sub{display:inline-block;background:var(--pink);color:#fff;font-family:"Zen Maru Gothic",sans-serif;
+        font-weight:700;border-radius:999px;padding:6px 20px;font-size:1rem;margin:14px 0 18px}
+      .hero .lead{font-size:1.06rem;font-weight:500;margin:0 auto 20px;max-width:30em}
+      .hero-img{border-radius:20px;box-shadow:var(--shadow);margin:6px auto 20px;width:100%}
+      .facts{display:grid;grid-template-columns:repeat(2,1fr);gap:10px;text-align:left;margin-bottom:22px}
+      .fact{background:var(--paper);border:1px solid var(--line);border-radius:14px;padding:12px 16px}
+      .fact .k{font-size:.78rem;color:var(--brown-soft);font-weight:700;letter-spacing:.06em}
+      .fact .v{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;color:var(--brown);font-size:1.02rem;line-height:1.5}
+      .fact .v small{font-size:.82rem;font-weight:500;color:var(--brown-soft)}
+      /* ---------- buttons ---------- */
+      .btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;
+        min-height:56px;border-radius:999px;border:none;cursor:pointer;text-decoration:none;
+        font-family:"Zen Maru Gothic",sans-serif;font-weight:700;font-size:1.08rem;
+        background:var(--cta);color:#fff;box-shadow:0 8px 20px rgba(6,199,85,.28);padding:14px 20px}
+      .btn:active{transform:scale(.985)}
+      .btn .arr{font-weight:900}
+      .btn-note{text-align:center;font-size:.84rem;color:var(--brown-soft);margin-top:10px}
+      .btn-ghost{background:var(--paper);color:var(--brown);border:2px solid var(--pink);
+        box-shadow:none;font-size:1rem;min-height:52px}
+      /* ---------- section heads ---------- */
+      .shead{text-align:center;margin-bottom:26px}
+      .shead .tag{display:inline-block;font-size:.8rem;font-weight:700;letter-spacing:.14em;
+        color:var(--sage-deep);background:var(--sage-soft);border-radius:999px;padding:4px 16px;margin-bottom:12px}
+      .shead .tag.pink{color:var(--pink-deep);background:var(--pink-soft)}
+      .shead h2{font-size:1.55rem;font-weight:900;color:var(--brown);margin:0;line-height:1.5}
+      .shead p{margin:10px auto 0;max-width:32em;color:var(--ink)}
+      /* ---------- before ---------- */
+      .before-list{display:grid;gap:12px}
+      .before-item{background:var(--paper);border:1px solid var(--line);border-radius:16px;
+        padding:18px 20px;display:flex;gap:14px;align-items:flex-start}
+      .before-item .ic{flex:none;width:40px;height:40px;border-radius:50%;background:var(--pink-soft);
+        display:flex;align-items:center;justify-content:center;color:var(--pink-deep)}
+      .before-item p{margin:0}
+      .before-item strong{color:var(--brown)}
+      /* ---------- after ---------- */
+      .after{background:linear-gradient(180deg,var(--sage-soft),transparent 85%);border-radius:24px;padding:30px 20px 26px;margin-top:14px}
+      .after h3{font-size:1.2rem;color:var(--brown);text-align:center;margin:0 0 6px;font-weight:900}
+      .after .intro{text-align:center;margin:0 auto 20px;max-width:30em}
+      .after-grid{display:grid;gap:12px}
+      .after-card{background:var(--paper);border-radius:16px;padding:18px 20px;box-shadow:var(--shadow)}
+      .after-card .num{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;color:var(--sage-deep);font-size:.85rem;letter-spacing:.1em}
+      .after-card h4{font-family:"Zen Maru Gothic",sans-serif;font-size:1.08rem;color:var(--brown);margin:4px 0 6px}
+      .after-card p{margin:0;font-size:.95rem}
+      /* ---------- contents ---------- */
+      .two{display:grid;gap:14px}
+      @media(min-width:560px){.two{grid-template-columns:1fr 1fr}}
+      .box{border-radius:18px;padding:22px}
+      .box.pink{background:var(--pink-soft)}
+      .box.sage{background:var(--sage-soft)}
+      .box h3{margin:0 0 4px;font-size:1.18rem;color:var(--brown);font-weight:900;text-align:center}
+      .box .who{text-align:center;font-size:.85rem;color:var(--brown-soft);margin:0 0 12px}
+      .box ul{margin:0;padding:0;list-style:none}
+      .box li{padding:7px 0 7px 26px;position:relative;font-size:.96rem}
+      .box li::before{content:"";position:absolute;left:2px;top:15px;width:9px;height:9px;border-radius:50%}
+      .box.pink li::before{background:var(--pink)}
+      .box.sage li::before{background:var(--sage-deep)}
+      .play-img{border-radius:20px;box-shadow:var(--shadow);margin-top:16px;width:100%}
+      /* ---------- lesson gallery ---------- */
+      .gallery{display:grid;gap:14px}
+      @media(min-width:560px){.gallery{grid-template-columns:1fr 1fr}.gallery figure.wide{grid-column:1/-1}}
+      .gallery figure{margin:0;background:var(--paper);border:1px solid var(--line);border-radius:18px;overflow:hidden;box-shadow:var(--shadow)}
+      .gallery figure img{width:100%;height:100%;object-fit:cover;object-position:center 68%;aspect-ratio:4/3}
+      .gallery figure.wide img{aspect-ratio:16/10;object-position:center 72%}
+      @media(max-width:559px){.gallery figure img{aspect-ratio:4/3}}
+      .gallery figcaption{padding:12px 16px 14px;font-size:.9rem;line-height:1.7;color:var(--ink)}
+      .gallery figcaption strong{color:var(--brown)}
+      .gallery-note{text-align:center;font-size:.84rem;color:var(--brown-soft);margin:12px auto 0}
+      .img-cap{text-align:center;font-size:.85rem;color:var(--brown-soft);margin:10px auto 18px}
+      .hero .img-cap{margin-top:-8px}
+      /* ---------- play (発達あそび) ---------- */
+      .powers{display:grid;gap:12px}
+      @media(min-width:560px){.powers{grid-template-columns:1fr 1fr}}
+      .power{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px 20px}
+      .power .p-tag{display:inline-block;background:var(--sage-soft);color:var(--sage-deep);font-weight:700;font-size:.78rem;border-radius:999px;padding:2px 12px;letter-spacing:.05em;margin-bottom:8px}
+      .power h4{font-family:"Zen Maru Gothic",sans-serif;margin:0 0 4px;color:var(--brown);font-size:1.05rem}
+      .power p{margin:0;font-size:.94rem}
+      .discoveries{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:20px 22px;margin-top:14px}
+      .discoveries h3{margin:0 0 8px;font-size:1.05rem;color:var(--brown);font-weight:900}
+      .discoveries ul{margin:0;padding:0;list-style:none}
+      .discoveries li{padding:6px 0 6px 26px;position:relative;font-size:.95rem}
+      .discoveries li::before{content:"";position:absolute;left:2px;top:15px;width:9px;height:9px;border-radius:50%;background:var(--pink)}
+      .discoveries .note{margin:10px 0 0;font-size:.88rem;color:var(--brown-soft)}
+      /* ---------- photo scenes ---------- */
+      .scene-note{background:var(--paper);border:1.5px dashed var(--pink);border-radius:14px;
+        padding:12px 18px;font-weight:500;text-align:center;color:var(--brown);margin-top:14px}
+      /* ---------- flow ---------- */
+      .flow{position:relative;margin:0;padding:0;list-style:none}
+      .flow::before{content:"";position:absolute;left:52px;top:14px;bottom:14px;width:2px;background:var(--line)}
+      .flow li{display:flex;gap:16px;padding:12px 0;position:relative}
+      .flow .time{flex:none;width:104px;text-align:right;font-family:"Zen Maru Gothic",sans-serif;
+        font-weight:700;color:var(--pink-deep);font-size:.95rem;padding-top:2px}
+      .flow .dot{flex:none;width:14px;height:14px;border-radius:50%;background:var(--pink);
+        margin:9px 0 0 -3px;z-index:1;box-shadow:0 0 0 4px var(--cream)}
+      .flow .body h4{font-family:"Zen Maru Gothic",sans-serif;margin:0 0 2px;color:var(--brown);font-size:1.02rem}
+      .flow .body p{margin:0;font-size:.93rem;color:var(--ink)}
+      @media(max-width:480px){
+        .flow::before{left:86px}
+        .flow .time{width:74px;font-size:.85rem}
+      }
+      /* ---------- reassurance ---------- */
+      .worries{display:grid;gap:10px;margin-bottom:18px}
+      .worry{background:var(--paper);border:1.5px dashed var(--pink);border-radius:14px;
+        padding:12px 18px;font-weight:500;text-align:center;color:var(--brown)}
+      .answers{display:grid;gap:12px}
+      @media(min-width:560px){.answers{grid-template-columns:1fr 1fr}}
+      .answer{background:var(--paper);border:1px solid var(--line);border-radius:16px;padding:18px}
+      .answer h4{font-family:"Zen Maru Gothic",sans-serif;margin:0 0 6px;color:var(--brown);font-size:1rem;
+        display:flex;align-items:center;gap:8px}
+      .answer h4 .ok{flex:none;background:var(--sage);color:#fff;font-size:.72rem;font-weight:700;
+        border-radius:999px;padding:2px 10px;letter-spacing:.06em}
+      .answer p{margin:0;font-size:.93rem}
+      /* ---------- profile ---------- */
+      .profile{background:var(--paper);border:1px solid var(--line);border-radius:20px;padding:24px;box-shadow:var(--shadow)}
+      .profile h3{margin:0 0 2px;font-size:1.25rem;color:var(--brown);font-weight:900}
+      .profile .role{color:var(--pink-deep);font-weight:700;font-size:.9rem;margin:0 0 12px}
+      .profile p{margin:0 0 10px;font-size:.96rem}
+      .profile p:last-child{margin-bottom:0}
+      .badges{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 4px}
+      .badge{background:var(--sage-soft);color:var(--sage-deep);font-weight:700;font-size:.8rem;
+        border-radius:999px;padding:4px 13px}
+      .badge.p{background:var(--pink-soft);color:var(--pink-deep)}
+      /* ---------- details ---------- */
+      .details{background:var(--paper);border:1px solid var(--line);border-radius:20px;overflow:hidden}
+      .details dl{margin:0}
+      .details .row{display:flex;gap:14px;padding:15px 20px;border-bottom:1px solid var(--line)}
+      .details .row:last-child{border-bottom:none}
+      .details dt{flex:none;width:74px;font-weight:700;color:var(--pink-deep);font-size:.92rem;padding-top:2px}
+      .details dd{margin:0;font-weight:500}
+      .details dd small{display:block;color:var(--brown-soft);font-weight:400;font-size:.86rem}
+      .maplink{display:inline-flex;align-items:center;min-height:36px;color:var(--sage-deep);font-weight:700;text-decoration:underline;text-underline-offset:3px}
+      /* ---------- faq ---------- */
+      .faq{display:grid;gap:10px}
+      details.faq-item{background:var(--paper);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+      details.faq-item summary{list-style:none;cursor:pointer;min-height:52px;display:flex;align-items:center;gap:10px;
+        padding:14px 18px;font-family:"Zen Maru Gothic",sans-serif;font-weight:700;color:var(--brown)}
+      details.faq-item summary::-webkit-details-marker{display:none}
+      details.faq-item summary .q{flex:none;background:var(--pink);color:#fff;width:26px;height:26px;border-radius:50%;
+        display:flex;align-items:center;justify-content:center;font-size:.85rem}
+      details.faq-item summary .chev{margin-left:auto;transition:transform .25s;color:var(--pink-deep);flex:none}
+      details.faq-item[open ] summary .chev{transform:rotate(180deg)}
+      details.faq-item .a{padding:0 18px 18px 54px;font-size:.95rem}
+      details.faq-item .a p{margin:0}
+      /* ---------- apply ---------- */
+      .apply{background:var(--pink-soft);border-radius:24px;padding:30px 22px;margin-top:14px}
+      .apply h2{font-size:1.45rem;font-weight:900;color:var(--brown);text-align:center;margin:0 0 8px}
+      .apply .lead{text-align:center;margin:0 auto 20px;max-width:30em}
+      .steps{display:grid;gap:10px;margin-bottom:20px}
+      .step{display:flex;gap:13px;align-items:flex-start;background:var(--paper);border-radius:14px;padding:14px 16px}
+      .step .n{flex:none;width:30px;height:30px;border-radius:50%;background:var(--pink);color:#fff;
+        font-family:"Zen Maru Gothic",sans-serif;font-weight:900;display:flex;align-items:center;justify-content:center}
+      .step p{margin:0;font-size:.95rem}
+      .template{background:var(--paper);border:1.5px dashed var(--pink);border-radius:16px;padding:18px;margin-bottom:16px}
+      .template .t-head{font-family:"Zen Maru Gothic",sans-serif;font-weight:700;color:var(--brown);margin:0 0 8px;font-size:.95rem}
+      .template pre{margin:0;white-space:pre-wrap;font-family:"Noto Sans JP",sans-serif;font-size:.94rem;line-height:1.8;color:var(--ink)}
+      .copy-btn{width:100%;min-height:50px;border-radius:999px;border:2px solid var(--pink);background:transparent;
+        color:var(--pink-deep);font-family:"Zen Maru Gothic",sans-serif;font-weight:700;font-size:1rem;cursor:pointer;margin-top:14px}
+      .copy-btn.copied{background:var(--sage);border-color:var(--sage);color:#fff}
+      .closing{text-align:center;padding:44px 0 30px}
+      .closing p{margin:0 auto;max-width:30em}
+      .closing .big{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;color:var(--brown);font-size:1.2rem;margin-bottom:10px}
+      footer{text-align:center;padding:8px 20px 110px;color:var(--brown-soft);font-size:.82rem}
+      /* ---------- sticky cta ---------- */
+      .sticky{position:fixed;left:0;right:0;bottom:0;z-index:20;padding:10px 16px calc(10px + env(safe-area-inset-bottom));
+        background:color-mix(in srgb, var(--cream) 88%, transparent);backdrop-filter:blur(8px);border-top:1px solid var(--line)}
+      .sticky .inner{max-width:680px;margin:0 auto;display:flex;align-items:center;gap:12px}
+      .sticky .txt{flex:none;line-height:1.4}
+      .sticky .txt .d{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;color:var(--brown);font-size:.95rem}
+      .sticky .txt .p{font-size:.78rem;color:var(--brown-soft)}
+      .sticky .btn{flex:1;min-height:52px;font-size:1rem}
+      @media(max-width:420px){.sticky .txt{display:none}}
+      @media (prefers-reduced-motion: reduce){html{scroll-behavior:auto}}
+    
+.flow::before{left:124px}@media(max-width:480px){.flow::before{left:94px}} .gallery figure img{height:auto} .hero h1{font-size:clamp(1.85rem,7vw,2.6rem)} .hero .sub{font-size:.95rem}
+
+/* Mobile typography: deliberate phrase breaks */
+.phrase-line{display:block;white-space:nowrap;letter-spacing:0}
+.hero .lead{font-size:clamp(13px,3.85vw,17px);line-height:1.95}
+#before-h{font-size:clamp(16px,5.05vw,25px)}
+.after h3{font-size:clamp(16px,4.7vw,20px);line-height:1.65}
+.closing .big{font-size:clamp(17px,5vw,21px);line-height:1.65}
+.fact .v small{display:block;margin-top:4px;line-height:1.55}
+.facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+.fact{min-width:0}
+.venue-fact .v{font-size:clamp(12px,3.2vw,16px)}
+.fact .v small{font-size:clamp(10px,2.9vw,13px)}
+h1,h2,h3,h4,p,dd,li{word-break:normal;line-break:strict;overflow-wrap:break-word}
+h1,h2,h3,h4{text-wrap:balance}
+@media(max-width:420px){.fact{padding:12px 10px}.wrap{padding-left:16px;padding-right:16px}.hero .sub{font-size:clamp(11px,3.4vw,15px);padding-inline:12px}.sticky .btn{justify-content:flex-start;padding-left:20px;font-size:.95rem}.sticky .btn .arr{display:none}}
+@media(max-width:350px){.venue-fact{grid-column:1/-1}.hero .lead{font-size:12px}#before-h{font-size:16px}}
+</style>
+<style>.profile{--portrait-image:url("images/photobebima/profiles.webp")}</style>
+</head>
+<body>
+<!-- ============ HERO ============ -->
+<header class="hero">
+<div aria-hidden="true" class="dots">
+<i style="width:11px;height:11px;background:var(--pink);top:26px;left:8%"></i>
+<i style="width:8px;height:8px;background:var(--sage);top:70px;right:10%"></i>
+<i style="width:7px;height:7px;background:var(--gold);top:150px;left:4%"></i>
+<i style="width:9px;height:9px;background:var(--pink);top:190px;right:5%"></i>
+</div>
+<div class="wrap">
+<span class="collab">MamaLima Room × おうちでphotoの会高田の箱</span>
+<h1>今しかない可愛さも、<br/>今しかない成長も。</h1>
+<div><span class="sub">クリスマスフォト × からだづくりベビマ</span></div>
+<p class="lead"><span class="phrase-line">いつも撮る側のママも、</span><span class="phrase-line">今日は赤ちゃんと一緒に。</span><span class="phrase-line">わが子の新しい一面に出会える、</span><span class="phrase-line">親子のクリスマス時間。</span></p>
+<img alt="イベントのご案内：クリスマスフォト×からだづくりベビマ。クリスマスブースで笑う赤ちゃんの写真と、12月16日（水）・奈良おもちゃ美術館・限定4組のお知らせ" class="hero-img" src="images/photobebima/hero.jpg"/>
+<p class="img-cap">クリスマスブースで撮る親子写真は、こんなイメージです🌸</p>
+<div class="facts">
+<div class="fact"><div class="k">日時</div><div class="v">12月16日（水）<small>10:00〜11:45</small></div></div>
+<div class="fact venue-fact"><div class="k">場所</div><div class="v">奈良おもちゃ美術館<small>多目的室2（三郷町）</small></div></div>
+<div class="fact"><div class="k">定員</div><div class="v">4組<small>前半2組・後半2組</small></div></div>
+<div class="fact"><div class="k">参加費</div><div class="v">3,000円<small>撮影データ込み</small></div></div>
+</div>
+<a class="btn" href="https://hpjouynr.autosns.app/line" rel="noopener" target="_blank">LINEで申し込む <span class="arr">→</span></a>
+<p class="btn-note">ただいま受付中です🌸 先着順のため、気になったらお早めにどうぞ。</p>
+</div>
+</header>
+<main class="wrap">
+<!-- ============ こんなママに ============ -->
+<section aria-labelledby="before-h">
+<div class="shead">
+<span class="tag pink">こんな毎日、ありませんか</span>
+<h2 id="before-h"><span class="phrase-line">毎日がんばるママへ、</span><span class="phrase-line">この日は</span><span class="phrase-line">「わが子だけを見る時間」を</span></h2>
+</div>
+<div class="before-list">
+<div class="before-item">
+<span aria-hidden="true" class="ic"><svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-width="2" viewbox="0 0 24 24" width="20"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg></span>
+<p>授乳、おむつ替え、寝かしつけ…。毎日が<strong>流れ作業のように過ぎていって</strong>、わが子とゆっくり向き合う余裕がなかなかない。</p>
+</div>
+<div class="before-item">
+<span aria-hidden="true" class="ic"><svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"></path><circle cx="12" cy="13" r="4"></circle></svg></span>
+<p>ママと赤ちゃんが<strong>2人で写っている写真が、ほとんどない</strong>。いつも撮る側で、気づいたら残っていない。</p>
+</div>
+<div class="before-item">
+<span aria-hidden="true" class="ic"><svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewbox="0 0 24 24" width="20"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1L12 21l7.8-7.6 1-1a5.5 5.5 0 0 0 0-7.8z"></path></svg></span>
+<p>寝返り、うつ伏せ、ハイハイ…。<strong>「うちの子、どう育っているのかな」</strong>と、比べるつもりはなくてもふと気になってしまう。</p>
+</div>
+</div>
+<div class="after">
+<h3><span class="phrase-line">おうちに帰ってからも、</span><span class="phrase-line">楽しみが続く時間</span></h3>
+<p class="intro">思い出を残すだけでなく、今のわが子に合った関わり方を知るきっかけに。</p>
+<div class="after-grid">
+<div class="after-card">
+<div class="num">その1</div>
+<h4>わが子の新しい一面に出会える</h4>
+<p>「こんな表情をするんだ！」ママの手でふれながら、赤ちゃんの小さな反応をゆっくり楽しめます。</p>
+</div>
+<div class="after-card">
+<div class="num">その2</div>
+<h4>明日からのおうち遊びが楽しみに</h4>
+<p>「こんな遊びが好きだったんだ！」今の動きや姿勢に合わせた遊びを知り、おうちでも試せるヒントを持ち帰れます。</p>
+</div>
+<div class="after-card">
+<div class="num">その3</div>
+<h4>ママも一緒に思い出に残れる</h4>
+<p>いつも撮る側のママも、赤ちゃんと一緒に写真の中へ。何年か先に「こんなに小さかったね」と振り返れる宝物に。</p>
+</div>
+</div>
+</div>
+</section>
+<!-- ============ 内容 ============ -->
+<section aria-labelledby="contents-h">
+<div class="shead">
+<span class="tag">当日の内容</span>
+<h2 id="contents-h">撮影と体験会、<br/>2つを楽しめる日です</h2>
+</div>
+<div class="two">
+<div class="box pink">
+<h3>撮影</h3>
+<p class="who">カメラマン：サエコさん</p>
+<ul>
+<li>ベビーマッサージ中の、ふれあう親子ショット</li>
+<li>クリスマスブースでの親子ショット</li>
+<li>撮影データは参加費に含まれています</li>
+</ul>
+</div>
+<div class="box sage">
+<h3>体験会（30分）</h3>
+<p class="who">みんなで一緒に 10:30〜11:00</p>
+<ul>
+<li>マッサージで左右のバランスを見る</li>
+<li>追視・握力・バランスの遊び</li>
+<li>その子の今の様子に合わせて進めます</li>
+</ul>
+</div>
+</div>
+<img alt="イベントでできること：ベビーマッサージ、発達あそび、クリスマスフォトの3つと、「からだづくりのポイント」をお伝えする案内" class="play-img" src="images/photobebima/play.jpg"/>
+<p class="img-cap">ベビーマッサージ、発達あそび、クリスマスフォト。3つを楽しめる日です🌿</p>
+</section><section aria-labelledby="photo-h">
+<div class="shead">
+<span class="tag pink">撮影について</span>
+<h2 id="photo-h">ふれあう姿も、<br/>クリスマスの記念も。</h2>
+<p>いつもの優しいまなざしや、ママの手にふれられた赤ちゃんの表情。ブース撮影と体験会、２つの場面で今だけの親子の姿を残します。</p>
+</div>
+<div class="two">
+<div class="box pink">
+<h3>ベビーマッサージ中</h3>
+<p class="who">体験会の時間に</p>
+<ul>
+<li>ママの手でふれられている時の、赤ちゃんの表情</li>
+<li>マッサージや遊びを楽しむ親子の自然な姿</li>
+<li>いつもの「撮る側」じゃない、ママと一緒の写真</li>
+</ul>
+</div>
+<div class="box sage">
+<h3>クリスマスブース</h3>
+<p class="who">前半 10:00〜10:20／後半 11:10〜11:45</p>
+<ul>
+<li>クリスマスの飾りつけの前で、親子で並んだ写真</li>
+<li>今年のクリスマスの記念になる一枚</li>
+<li>撮影データは参加費に含まれています</li>
+</ul>
+</div>
+</div>
+<p class="scene-note">いつもの「撮る側」から、赤ちゃんと一緒に写る側へ。赤ちゃんの様子に合わせて撮影します。</p>
+</section>
+<!-- ============ レッスンの雰囲気 ============ -->
+<section aria-labelledby="atmosphere-h">
+<div class="shead">
+<span class="tag">レッスンの雰囲気</span>
+<h2 id="atmosphere-h">こんなふうに、<br/>ゆったり過ごしています</h2>
+<p>少人数で、マットの上に座って。赤ちゃんのペースに合わせながら、ふれて、あそんで、お話しする時間です。</p>
+</div>
+<div class="gallery">
+<figure class="wide">
+<img alt="レッスンの様子：広いお部屋のマットの上で、講師が絵本を見せながら赤ちゃんとママたちと向き合っているところ" loading="lazy" src="images/photobebima/gallery-1.jpg"/>
+<figcaption><strong>みんなで輪になって。</strong> 少人数だから、一人ひとりの様子を見ながら進められます。</figcaption>
+</figure>
+<figure>
+<img alt="レッスンの様子：マットの上で講師とママたちが赤ちゃんを囲んで座り、ゆったりお話ししているところ" loading="lazy" src="images/photobebima/gallery-2.jpg"/>
+<figcaption><strong>ゆったり、お話ししながら。</strong> 遊びの合間には、ママ同士のおしゃべりも自然と生まれます。</figcaption>
+</figure>
+<figure>
+<img alt="レッスンの様子：講師が赤ちゃんの手にふれながら、やさしく関わっているところ" loading="lazy" src="images/photobebima/gallery-3.jpg"/>
+<figcaption><strong>ふれて、様子を見て。</strong> その子の「今」に合わせて、手の動きや体の使い方を一緒に見ていきます。</figcaption>
+</figure>
+</div>
+<p class="gallery-note">※写真はこれまでのレッスンの様子です。当日は奈良おもちゃ美術館での開催です🌿</p>
+</section>
+<!-- ============ 発達あそび ============ -->
+<section aria-labelledby="play-h">
+<div class="shead">
+<span class="tag">発達あそび</span>
+<h2 id="play-h">今のわが子に合った遊び、<br/>知っていますか？</h2>
+<p>うつぶせが苦手、寝返りが片側ばかり、ずりばいやハイハイが気になる…。そんな時も、まずは今のからだの使い方を知ることから。遊びを通して赤ちゃんの様子を一緒に見ていきます。</p>
+</div>
+<div class="powers">
+<div class="power">
+<span class="p-tag">追視のあそび</span>
+<h4>見る力</h4>
+<p>おもちゃを目で追う動きは、見る力の土台のひとつです。「どこまで追えるかな」と、その子の今の様子を一緒に見ていきます。</p>
+</div>
+<div class="power">
+<span class="p-tag">握るあそび</span>
+<h4>手の力</h4>
+<p>にぎる、つかむ、離す。手の動きを遊びながら見ていきます。左右で握り方にちがいがある子もいて、それも今のその子の姿です。</p>
+</div>
+<div class="power">
+<span class="p-tag">重心移動・バランスのあそび</span>
+<h4>体の使い方</h4>
+<p>体をゆらしたり、重心を移したりする遊びで、体の使い方を感じていきます。どんな動きが好きかも、その子によってさまざまです。</p>
+</div>
+<div class="power">
+<span class="p-tag">マッサージでふれる</span>
+<h4>左右のバランスを見る目</h4>
+<p>マッサージで左右にふれてみると、動きやすさのちがいに気づくことがあります。「うちの子はこっちが好きみたい」そんな発見も楽しみのひとつです。</p>
+</div>
+</div>
+<div class="discoveries">
+<h3>こんな発見を持ち帰ってほしい</h3>
+<ul>
+<li>「左右で、こんなに感じ方がちがうんだ」と気づけた</li>
+<li>「この遊び、うちの子はこんなふうに楽しむんだ」が見えた</li>
+<li>おうちでも続けられる遊びのヒントを持ち帰れた</li>
+<li>「今の様子」が分かって、毎日の見方が少し変わった</li>
+</ul>
+<p class="note">ママだからこそできることがあるよ。特別な道具がなくても、毎日の触れ合いや遊びの中で赤ちゃんの育ちを応援できます。月齢は目安にしながら、その子のペースを大切にします。</p>
+</div>
+</section>
+<!-- ============ 流れ ============ -->
+<section aria-labelledby="flow-h">
+<div class="shead">
+<span class="tag pink">当日の流れ</span>
+<h2 id="flow-h">10:00〜11:45の過ごし方</h2>
+<p>撮影は前半・後半に分かれて、体験会はみんなで一緒に。お申し込みのときに、撮影のご希望（前半／後半／どちらでも）を教えてください。</p>
+</div>
+<ol class="flow">
+<li>
+<span class="time">10:00〜</span><span aria-hidden="true" class="dot"></span>
+<div class="body"><h4>受付・前半組の撮影</h4><p>前半組（2組）は、クリスマスブースと親子ショットを撮影します（〜10:20）。</p></div>
+</li>
+<li>
+<span class="time">10:30〜11:00</span><span aria-hidden="true" class="dot"></span>
+<div class="body"><h4>からだづくりベビマ体験会</h4><p>4組みんなで一緒にマッサージ。左右のバランスを見ながら、追視・握力・バランスの遊びをします。</p></div>
+</li>
+<li>
+<span class="time">11:10〜11:45</span><span aria-hidden="true" class="dot"></span>
+<div class="body"><h4>後半組の撮影</h4><p>後半組（2組）の撮影です。待ち時間は、ほかのママとおしゃべりしたり、赤ちゃんとゆっくり過ごしたりしてくださいね。</p></div>
+</li>
+</ol>
+</section>
+<!-- ============ 写真の場面 ============ -->
+<!-- ============ 安心 ============ -->
+<section aria-labelledby="safe-h">
+<div class="shead">
+<span class="tag">初めての方へ</span>
+<h2 id="safe-h">「私、参加して大丈夫かな」<br/>その不安に、先にお答えします</h2>
+</div>
+<div aria-label="よくある不安" class="worries">
+<div class="worry">「初めてでも大丈夫かな？」</div>
+<div class="worry">「赤ちゃんが泣いてしまったらどうしよう」</div>
+<div class="worry">「一人で参加しても楽しめるかな？」</div>
+</div>
+<div class="answers">
+<div class="answer">
+<h4><span class="ok">大丈夫</span>初めての方、大歓迎です</h4>
+<p>マッサージも遊びも、その場で一緒にやってみながら進めます。分からないことは、その場で気軽に聞いてくださいね。</p>
+</div>
+<div class="answer">
+<h4><span class="ok">大丈夫</span>泣いても、途中で抜けてもOK</h4>
+<p>赤ちゃんが泣くのは当たり前のこと。授乳やおむつ替えで途中で抜けても大丈夫です。赤ちゃんのペースを一番にしてください。</p>
+</div>
+<div class="answer">
+<h4><span class="ok">大丈夫</span>お一人での参加も歓迎です</h4>
+<p>参加は4組だけの少人数。体験会はみんなで一緒に進めるので、一人でも自然と輪に入れます。同じくらいの月齢のママ同士、お話も弾みますよ。</p>
+</div>
+<div class="answer">
+<h4><span class="ok">大丈夫</span>月齢が違ってもOK</h4>
+<p>対象は生後2か月〜の赤ちゃん。内容は月齢で区切らず、その子の今の様子に合わせて調整するので、月齢がバラバラでも安心してご参加ください。</p>
+</div>
+</div>
+</section>
+<!-- ============ 講師 ============ -->
+<section aria-labelledby="profile-h">
+<div class="shead">
+<span class="tag pink">主催</span>
+<h2 id="profile-h">担当するのは、こんな人です</h2>
+</div>
+<div class="profile">
+<div role="img" aria-label="松原理紗さんと赤ちゃん" style="width:min(160px,100%);aspect-ratio:1;margin:0 auto 14px;border-radius:50%;border:1px solid #c5a75a;background:var(--portrait-image) 17.9012% 36.2462% / 320.9091% auto no-repeat"></div><h3>松原 理紗（りさ）</h3>
+<p class="role">MamaLima Room 主宰｜ベビーコンディショニング（BCP）マッサージ講師</p>
+<p>保育士歴15年以上（うち特別支援教育5年）、3児のママです。園と家庭、両方を知る立場で、0〜1歳の赤ちゃんの体の発達を見てきました。</p>
+<p>MamaLima Roomのレッスンは、なでて終わりではありません。まず体にふれて今の状態を見て、かたいところをゆるめて、その子に合う遊びへつなげていきます。この日の体験会でも、その見方を一緒にお伝えします。</p>
+<div class="badges">
+<span class="badge">保育士歴15年以上</span>
+<span class="badge">特別支援教育5年</span>
+<span class="badge p">3児のママ</span>
+<span class="badge p">奈良県で活動中</span>
+</div>
+</div><div class="profile" style="margin-top:14px"><div role="img" aria-label="カメラを持つサエコさん" style="width:min(160px,100%);aspect-ratio:1;margin:0 auto 14px;border-radius:50%;border:1px solid #c5a75a;background:var(--portrait-image) 82.0988% 36.4742% / 320.9091% auto no-repeat"></div><h3>サエコさん</h3><p class="role">カメラマン｜おうちでphotoの会高田の箱</p><p>クリスマスブースでの親子写真と、ベビーマッサージ中の自然な親子の姿を撮影します。</p></div>
+</section>
+<!-- ============ 開催概要 ============ -->
+<section aria-labelledby="details-h">
+<div class="shead">
+<span class="tag">開催概要</span>
+<h2 id="details-h">日時・場所・参加費</h2>
+</div>
+<div class="details">
+<dl>
+<div class="row"><dt>日時</dt><dd>12月16日（水）10:00〜11:45<small>体験会は10:30〜11:00（みんなで一緒に）</small></dd></div>
+<div class="row"><dt>場所</dt><dd>奈良おもちゃ美術館 多目的室2<small>奈良県生駒郡三郷町</small><a class="maplink" href="https://www.google.com/maps/search/?api=1&amp;query=%E5%A5%88%E8%89%AF%E3%81%8A%E3%82%82%E3%81%A1%E3%82%83%E7%BE%8E%E8%A1%93%E9%A4%A8" rel="noopener" target="_blank">Googleマップで見る</a></dd></div>
+<div class="row"><dt>対象</dt><dd>生後2か月〜の赤ちゃんとママ</dd></div>
+<div class="row"><dt>定員</dt><dd>4組（前半2組・後半2組）<small>先着順です</small></dd></div>
+<div class="row"><dt>参加費</dt><dd>3,000円<small>撮影データ込み</small></dd></div>
+<div class="row"><dt>持ち物</dt><dd>バスタオル1枚、いつものお出かけセット（おむつ・着替えなど）<small>マッサージのときに下に敷くバスタオルをお持ちください</small></dd></div>
+</dl>
+</div>
+</section>
+<!-- ============ FAQ ============ -->
+<section aria-labelledby="faq-h">
+<div class="shead">
+<span class="tag pink">よくある質問</span>
+<h2 id="faq-h">申し込む前に、気になること</h2>
+</div>
+<div class="faq">
+<details class="faq-item">
+<summary><span class="q">Q</span>当日、どんなことをするの？<span aria-hidden="true" class="chev">▾</span></summary>
+<div class="a"><p>クリスマスブースでの親子撮影と、30分のからだづくりベビマ体験会です。体験会では、みんなで一緒にマッサージをして左右のバランスを見たり、追視・握力・バランスの遊びをしたりします。撮影はブースでの撮影が前半（10:00〜10:20）・後半（11:10〜11:45）に分かれるほか、体験会のマッサージ中も撮影します。</p></div>
+</details>
+<details class="faq-item">
+<summary><span class="q">Q</span>どんな人が参加しますか？<span aria-hidden="true" class="chev">▾</span></summary>
+<div class="a"><p>生後2か月〜の赤ちゃんとママ、4組だけの少人数です。初めての方、お一人での参加も歓迎です。同じくらいの月齢のママ同士で、自然とお話も生まれますよ。</p></div>
+</details>
+<details class="faq-item">
+<summary><span class="q">Q</span>赤ちゃんが泣いてしまったら？<span aria-hidden="true" class="chev">▾</span></summary>
+<div class="a"><p>大丈夫です。泣くのは赤ちゃんのお仕事のようなもの。抱っこしたり、授乳やおむつ替えで途中で抜けたり、赤ちゃんのペースで過ごしてください。撮影も、様子を見ながら進めます。</p></div>
+</details>
+<details class="faq-item">
+<summary><span class="q">Q</span>写真はどんなふうにもらえますか？<span aria-hidden="true" class="chev">▾</span></summary>
+<div class="a"><p>写真のお渡し方法については、<a href="https://hpjouynr.autosns.app/line" rel="noopener" style="color:var(--sage-deep);font-weight:700;text-decoration:underline;text-underline-offset:3px" target="_blank">公式LINE</a>からお気軽にお問い合わせください🌸 撮影データが参加費（3,000円）に含まれていることは変わりません。</p></div>
+</details>
+<details class="faq-item">
+<summary><span class="q">Q</span>マッサージは初めてでもできますか？<span aria-hidden="true" class="chev">▾</span></summary>
+<div class="a"><p>はい。体験会はみんなで一緒に、やってみながら進める形です。力加減やふれ方はその場でお伝えするので、初めてでも安心してくださいね。</p></div>
+</details>
+</div>
+</section>
+<!-- ============ 申込 ============ -->
+<section aria-labelledby="apply-h" id="apply">
+<div class="apply">
+<h2 id="apply-h">お申し込みはLINEから🌿</h2>
+<p class="lead">定員4組・先着順です。下の文をコピーして、公式LINEに送って参加希望をお知らせください。</p>
+<div class="steps">
+<div class="step"><span class="n">1</span><p>下の「申込文をコピー」ボタンを押す</p></div>
+<div class="step"><span class="n">2</span><p>下のボタンからMamaLima Roomの公式LINEを開いて、友だち追加する</p></div>
+<div class="step"><span class="n">3</span><p>貼り付けて、①〜④を埋めて送信。参加希望をお送りください</p></div>
+</div>
+<div class="template">
+<p class="t-head">LINEに送る文（このまま使えます）</p>
+<pre id="applyText">12/16参加希望です🌸
+①保護者のお名前：
+②お子さまのお名前：
+③当日の月齢：
+④撮影希望：前半／後半／どちらでも</pre>
+<button class="copy-btn" id="copyBtn" type="button">申込文をコピーする</button>
+</div>
+<a class="btn" href="https://hpjouynr.autosns.app/line" rel="noopener" target="_blank">公式LINEを開く <span class="arr">→</span></a>
+<p class="btn-note">コピーした文を貼って、参加希望をお送りください🌸</p>
+<a class="btn btn-ghost" href="https://www.instagram.com/risa_mama.lima.room/" rel="noopener" style="margin-top:14px" target="_blank">Instagramで様子を見る <span class="arr">→</span></a>
+</div>
+</section>
+<div class="closing">
+<p class="big"><span class="phrase-line">「撮ってよかったな」</span><span class="phrase-line">「来てよかったな」</span></p>
+<p>そう思える時間になれば、うれしいです。<br/>4組だけの小さな会です。気になった方は、お気軽にLINEくださいね🌸</p>
+</div>
+</main>
+<footer>MamaLima Room｜奈良県で0〜1歳の赤ちゃんとママを応援しています</footer>
+<!-- ============ sticky CTA ============ -->
+<div aria-hidden="false" class="sticky">
+<div class="inner">
+<div class="txt"><div class="d">12/16（水）フォトベビマ</div><div class="p">定員4組・3,000円（データ込み）</div></div>
+<a class="btn" href="https://hpjouynr.autosns.app/line" rel="noopener" target="_blank">LINEで申し込む</a>
+</div>
+</div>
+<script>
+      (function () {
+        var btn = document.getElementById('copyBtn');
+        var pre = document.getElementById('applyText');
+        if (!btn || !pre) return;
+        btn.addEventListener('click', function () {
+          var text = pre.textContent.trim();
+          function done() {
+            btn.textContent = 'コピーしました ✓ LINEに貼って送ってね';
+            btn.classList.add('copied');
+            setTimeout(function () {
+              btn.textContent = '申込文をコピーする';
+              btn.classList.remove('copied');
+            }, 3000);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(text).then(done, function () { fallback(); });
+          } else { fallback(); }
+          function fallback() {
+            var ta = document.createElement('textarea');
+            ta.value = text;
+            ta.style.position = 'fixed'; ta.style.opacity = '0';
+            document.body.appendChild(ta);
+            ta.select();
+            try { document.execCommand('copy'); done(); } catch (e) { btn.textContent = '長押しで文を選択してコピーしてね'; }
+            document.body.removeChild(ta);
+          }
+        });
+      })();
+    </script>
+</body>
+</html>
