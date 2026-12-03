@@ -145,7 +145,12 @@
       /* ---------- photo scenes ---------- */
       .scene-note{background:var(--paper);border:1.5px dashed var(--pink);border-radius:14px;
         padding:12px 18px;font-weight:500;text-align:center;color:var(--brown);margin-top:14px}
-      /* ---------- flow ---------- */
+      /* ---------- shot samples ---------- */
+.shots-head{font-family:"Zen Maru Gothic",sans-serif;font-weight:900;color:var(--brown);font-size:1.08rem;text-align:center;margin:26px 0 12px}
+.shots{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.shots img{width:100%;aspect-ratio:3/2;object-fit:cover;border-radius:14px;box-shadow:var(--shadow)}
+.shots img.tall{aspect-ratio:3/4;object-position:center 30%}
+/* ---------- flow ---------- */
       .flow{position:relative;margin:0;padding:0;list-style:none}
       .flow::before{content:"";position:absolute;left:52px;top:14px;bottom:14px;width:2px;background:var(--line)}
       .flow li{display:flex;gap:16px;padding:12px 0;position:relative}
@@ -375,6 +380,21 @@ h1,h2,h3,h4{text-wrap:balance}
 </ul>
 </div>
 </div>
+<h3 class="shots-head">ベビーマッサージ中の、ふれあう親子ショット</h3>
+<div class="shots">
+<img alt="ふかふかのマットに寝転び、絵本を見てにっこり笑う赤ちゃん" loading="lazy" src="images/photobebima/massage-1.jpg"/>
+<img alt="ママが絵本を見せ、赤ちゃんが見つめ返しているところ" loading="lazy" src="images/photobebima/massage-2.jpg"/>
+<img alt="うつぶせで顔を上げ、カメラを見つめる赤ちゃん" loading="lazy" src="images/photobebima/massage-3.jpg"/>
+<img alt="やわらかい光の中で、ママに抱っこされて笑う赤ちゃん" loading="lazy" src="images/photobebima/massage-4.jpg"/>
+</div>
+<h3 class="shots-head">クリスマスブースでの親子ショット</h3>
+<div class="shots">
+<img class="tall" alt="トナカイのカチューシャをつけて、クリスマスの飾りの前に立つ子ども" loading="lazy" src="images/photobebima/xmas-2.jpg"/>
+<img class="tall" alt="絵本のそばで、足をつかんで座る子ども" loading="lazy" src="images/photobebima/xmas-3.jpg"/>
+<img alt="ライトの飾りの前で、ママに抱っこされて笑う子ども" loading="lazy" src="images/photobebima/xmas-1.jpg"/>
+<img alt="ママと子どもが向かい合って、大きな口で笑い合っているところ" loading="lazy" src="images/photobebima/xmas-4.jpg"/>
+</div>
+<p class="gallery-note">※これまでの撮影の様子です。当日の飾りつけとは異なります🌸</p>
 <p class="scene-note">いつもの「撮る側」から、赤ちゃんと一緒に写る側へ。赤ちゃんの様子に合わせて撮影します。</p>
 </section>
 <!-- ============ レッスンの雰囲気 ============ -->
