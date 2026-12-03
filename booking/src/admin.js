@@ -7,6 +7,7 @@ import { menuById, todayJst } from './menus.js';
 import { isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
+import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -60,6 +61,22 @@ function bookingCard(b) {
   );
 }
 
+async function lineBox(env) {
+  if (!lineReady(env)) {
+    return '<div class="card"><strong>LINE通知：未設定</strong><p style="margin:6px 0 0;font-size:13px">Cloudflare に LINE のチャネルシークレットとアクセストークンを登録すると使えます。</p></div>';
+  }
+  const st = await linkStatus(env.DB);
+  const codeHtml = st.code
+    ? `<p class="notice" style="margin:10px 0 0">通知用のLINEアカウントに「<strong>登録 ${esc(st.code)}</strong>」と送ってください（30分有効）。送ったあと、このページを開き直すと「登録済み」になります。</p>`
+    : '';
+  const btn = (action, label, confirmText) =>
+    `<form method="post" action="/admin/line/${action}"${confirmText ? ` data-confirm="${esc(confirmText)}"` : ''}><button class="small-btn">${label}</button></form>`;
+  return (
+    `<div class="card"><div class="row"><span>LINE通知：<strong>${st.linked ? '登録済み' : '通知先が未登録'}</strong></span>` +
+    `<div class="row">${st.linked ? btn('test', 'テスト通知を送る') + btn('unlink', '通知を解除', 'LINE通知を解除しますか？') : btn('code', '登録コードを発行')}</div></div>${codeHtml}</div>`
+  );
+}
+
 async function dashboard(env, view, flash) {
   const db = env.DB;
   const today = todayJst();
@@ -87,6 +104,7 @@ async function dashboard(env, view, flash) {
     `<form method="post" action="/admin/accepting" data-confirm="${accepting ? '予約受付を停止しますか？\n予約ページから申し込めなくなります。' : '予約受付を開始しますか？\n予約ページから申し込めるようになります。'}">` +
     `<input type="hidden" name="value" value="${accepting ? 'off' : 'on'}"><button class="small-btn">${accepting ? '受付を停止する' : '受付を開始する'}</button></form></div>` +
     `<p style="margin:8px 0 0;font-size:13px">日程は、ホームページのカレンダーから自動で表示されます。</p></div>` +
+    (await lineBox(env)) +
     `<div class="row" style="margin-top:14px"><span>${past ? '過去90日の予約' : '今日以降の予約'}</span>` +
     `<a href="/admin${past ? '' : '?view=past'}">${past ? '今日以降の予約を見る' : '過去の予約を見る'}</a></div>` +
     (list || `<p class="center" style="margin:30px 0">${past ? '過去90日の予約はありません。' : 'まだ予約はありません。'}</p>`) +
@@ -95,7 +113,7 @@ async function dashboard(env, view, flash) {
   return page('管理画面 | MamaLima', body, { wide: true });
 }
 
-const FLASH = { on: '予約受付を開始しました。', off: '予約受付を停止しました。', cancelled: 'キャンセルにしました。', notfound: 'その予約は見つからないか、すでにキャンセル済みです。' };
+const FLASH = { linesent: 'テスト通知を送りました。LINEに届いたか確認してください。', linefail: 'テスト通知を送れませんでした。LINEの設定（トークン・通知先）を確認してください。', unlinked: 'LINE通知を解除しました。', code: '登録コードを発行しました。', on: '予約受付を開始しました。', off: '予約受付を停止しました。', cancelled: 'キャンセルにしました。', notfound: 'その予約は見つからないか、すでにキャンセル済みです。' };
 
 export async function handleAdmin(request, env, path, fetcher) {
   const secret = env.ADMIN_PASSWORD;
@@ -137,6 +155,18 @@ export async function handleAdmin(request, env, path, fetcher) {
     const on = form.get('value') === 'on';
     await setSetting(db, 'accepting', on ? '1' : '0');
     return redirect(`/admin?done=${on ? 'on' : 'off'}`);
+  }
+  if (path === '/admin/line/code') {
+    await issueLinkCode(db);
+    return redirect('/admin?done=code');
+  }
+  if (path === '/admin/line/test') {
+    const ok = await notifyAdmin(env, fetcher, '【テスト】MamaLima 予約通知のテストです。新しい予約が入ると、このようにお知らせします。');
+    return redirect(`/admin?done=${ok ? 'linesent' : 'linefail'}`);
+  }
+  if (path === '/admin/line/unlink') {
+    await unlink(db);
+    return redirect('/admin?done=unlinked');
   }
   if (path === '/admin/cancel') {
     const id = Number(form.get('id'));

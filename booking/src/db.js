@@ -93,3 +93,12 @@ export async function recordFailure(db, ipHash, at) {
     db.prepare('INSERT INTO login_failures (ip_hash, at) VALUES (?1, ?2)').bind(ipHash, at),
   ]);
 }
+
+// 保管期間（1年）を過ぎた予約を削除する。毎日1回、自動で動く（index.js の scheduled）
+export async function deleteExpired(db, today, nowMs = Date.now()) {
+  const [y, m, d] = today.split('-').map(Number);
+  const cutoff = new Date(Date.UTC(y - 1, m - 1, d)).toISOString().slice(0, 10);
+  const res = await db.prepare('DELETE FROM bookings WHERE date < ?1').bind(cutoff).run();
+  await db.prepare('DELETE FROM login_failures WHERE at < ?1').bind(nowMs - 24 * 3600 * 1000).run();
+  return { cutoff, deleted: (res.meta && res.meta.changes) || 0 };
+}

@@ -5,8 +5,9 @@
 // ・予約の受付は、管理画面で「受付を開始」にしたときだけ行う
 
 import { menus, menuById, slotsFor, baseSeats, todayJst, fallbackEvents, CALENDAR_URL } from './menus.js';
-import { isAccepting, confirmedBookings, insertBooking, findByRequestId } from './db.js';
+import { isAccepting, confirmedBookings, insertBooking, findByRequestId, deleteExpired } from './db.js';
 import { handleAdmin } from './admin.js';
+import { handleWebhook, notifyAdmin } from './line.js';
 import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
 
 export { esc, jpDate };
@@ -74,6 +75,7 @@ function formFields(m, v, accepting) {
     extra +
     `<fieldset><legend>MamaLimaのご利用は初めてですか？</legend>${radio('firstTime', 'yes', 'はい、初めてです')}${radio('firstTime', 'no', 'いいえ、2回目以降です')}</fieldset>` +
     `<label class="radio agree"><input type="checkbox" name="agree" value="yes"${v && v.agree ? ' checked' : ''}${req}${dis}><span><a href="${PRIVACY_URL}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます</span></label>` +
+    `<p class="after" style="text-align:left;margin-top:4px">お預かりした情報は、ご予約の対応のために使い、ご予約日から1年後に削除します。</p>` +
     `<div class="hp" aria-hidden="true"><label>ウェブサイト<input name="website" tabindex="-1" autocomplete="off"></label></div>`
   );
 }
@@ -153,7 +155,22 @@ export function readForm(form, m) {
   return { v, errors };
 }
 
-async function handleBooking(request, env, m, fetcher) {
+// 講師への通知文（電話番号・メール・相談内容は送らず、詳細は管理画面で確認する）
+export function notifyText(m, b, origin) {
+  const extra = Object.entries(b.answers || {})
+    .map(([k, val]) => {
+      const q = (m.extraQuestions || []).find((x) => x.id === k);
+      return q ? `\n${q.label}：${val}` : '';
+    })
+    .join('');
+  return (
+    `【新しいご予約】\n${jpDate(b.date)} ${b.time}\n${m.name}\n` +
+    `${b.lastName} ${b.firstName} さま（お子さま ${b.childAge}・${b.firstTime === 'yes' ? '初めて' : '2回目以降'}）${extra}\n\n` +
+    `詳しくは管理画面でご確認ください。\n${origin}/admin`
+  );
+}
+
+async function handleBooking(request, env, m, fetcher, ctx) {
   if (!sameOrigin(request)) return new Response('Forbidden', { status: 403 });
   const db = env.DB;
   const today = todayJst();
@@ -198,22 +215,34 @@ async function handleBooking(request, env, m, fetcher) {
     if (await findByRequestId(db, v.rid)) return donePage(m, booking);
     return again('選ばれた日時は、ほかの方のご予約が入りました。別の日時をお選びください。', 409);
   }
+  // LINE通知は裏で送る（失敗しても予約は完了）
+  const sending = notifyAdmin(env, fetcher, notifyText(m, booking, new URL(request.url).origin));
+  if (ctx && ctx.waitUntil) ctx.waitUntil(sending);
+  else await sending;
   return donePage(m, booking);
 }
 
 export default {
+  // 毎日1回（日本時間 午前3時17分）：保管期間（予約日から1年）を過ぎた予約を削除
+  async scheduled(event, env) {
+    if (!env.DB) return;
+    const { deleted } = await deleteExpired(env.DB, todayJst());
+    console.log(`expired bookings deleted: ${deleted}`);
+  },
+
   async fetch(request, env = {}, ctx, fetcher = fetch) {
     const url = new URL(request.url);
     const path = url.pathname.replace(/\/+$/, '') || '/';
     const method = request.method;
 
     if (path === '/admin' || path.startsWith('/admin/')) return handleAdmin(request, env, path, fetcher);
+    if (path === '/line/webhook' && method === 'POST') return handleWebhook(request, env, fetcher);
 
     if (method === 'POST') {
       const hit = path.match(/^\/lesson\/([a-z0-9-]+)$/);
       const m = hit && menuById(hit[1]);
       if (!m) return notFound();
-      return handleBooking(request, env, m, fetcher);
+      return handleBooking(request, env, m, fetcher, ctx);
     }
     if (method !== 'GET' && method !== 'HEAD') {
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD, POST' } });
