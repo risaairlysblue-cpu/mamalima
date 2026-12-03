@@ -1,11 +1,16 @@
 // レッスンの内容
-// 日程は、ホームページのカレンダー（リポジトリの data/events.json）から自動で作ります。
-// カレンダーに予定を追加して公開し直すと、予約ページにも反映されます。
+// 日程は、ホームページのカレンダー（data/events.json）から自動で作ります。
+// 予約ページは開かれるたびにホームページのカレンダーを読みに行くので、
+// ホームページのカレンダーを変更・追記すれば、予約ページの公開し直しは不要です。
+// （ホームページが読めなかったときだけ、公開時点のカレンダーのコピーを使います）
 // ※ 将来は管理画面＋データベース（D1）から読み込む予定です。
 //
 // calendar: カレンダーのどの予定をこのレッスンの日程として使うか
 
-import events from '../../data/events.json' with { type: 'json' };
+import fallbackEvents from '../../data/events.json' with { type: 'json' };
+
+export { fallbackEvents };
+export const CALENDAR_URL = 'https://risaairlysblue-cpu.github.io/mamalima/data/events.json';
 
 export const menus = [
   {
@@ -36,7 +41,7 @@ export const menus = [
     place: '奈良おもちゃ美術館 多目的室2（三郷町）',
     capacity: '定員4組（前半2組・後半2組）',
     bring: '持ち物：バスタオル1枚、いつものお出かけセット',
-    calendar: (e) => e.kind === 'collab' && e.title.includes('フォトベビマ'),
+    calendar: (e) => e.kind === 'collab' && String(e.title || '').includes('フォトベビマ'),
     extraQuestions: [
       {
         id: 'shoot',
@@ -76,10 +81,10 @@ export function todayJst(now = new Date()) {
 
 // レッスンの日程（明日以降）をカレンダーから作る
 // 戻り値: [{ date, remaining, times: [{ label, full }] }]
-export function slotsFor(menu, today = todayJst(), list = events) {
+export function slotsFor(menu, today = todayJst(), list = fallbackEvents) {
   if (!menu.calendar) return [];
   return list
-    .filter((e) => menu.calendar(e) && e.date > today)
+    .filter((e) => e && typeof e.date === 'string' && menu.calendar(e) && e.date > today)
     .sort((a, b) => a.date.localeCompare(b.date))
     .map((e) => {
       const soldOut = e.remaining === 0;

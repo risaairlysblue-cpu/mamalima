@@ -3,7 +3,21 @@
 // 日付の自動表記・404ページ・テストを追加したものです。
 // まだ予約の受付・保存はしません（フォームは無効化されています）。
 
-import { menus, slotsFor, todayJst } from './menus.js';
+import { menus, slotsFor, todayJst, fallbackEvents, CALENDAR_URL } from './menus.js';
+
+// ホームページのカレンダーを読む（5分間キャッシュ）。読めなければ公開時点のコピーを使う。
+export async function loadEvents(fetcher = fetch) {
+  try {
+    const res = await fetcher(CALENDAR_URL, { cf: { cacheTtl: 300, cacheEverything: true }, signal: AbortSignal.timeout(4000) });
+    if (res.ok) {
+      const data = await res.json();
+      if (Array.isArray(data)) return { events: data, source: 'live' };
+    }
+  } catch (e) {
+    // 読めなかったときは下のコピーを使う
+  }
+  return { events: fallbackEvents, source: 'fallback' };
+}
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
 
@@ -106,9 +120,9 @@ function formHtml(m) {
   return `<form onsubmit="return false"><div class="names"><div><label for="ln">姓</label><input id="ln" disabled></div><div><label for="fn">名</label><input id="fn" disabled></div></div><label for="em">メールアドレス</label><input id="em" type="email" disabled><label for="tel">電話番号</label><input id="tel" type="tel" disabled><label for="kn">お子さまのお名前</label><input id="kn" disabled><label for="age">お子さまの月齢</label><input id="age" disabled placeholder="例：7ヶ月"><label for="memo">いま気になっていること（任意）</label><textarea id="memo" rows="4" disabled placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"></textarea>${extra}<fieldset><legend>MamaLimaのご利用は初めてですか？</legend><label class="radio"><input type="radio" name="first">はい、初めてです</label><label class="radio"><input type="radio" name="first">いいえ、2回目以降です</label></fieldset><button class="submit" disabled>予約受付の準備中です</button><p class="after">ご予約が確定しましたら、ご案内をお送りします。</p></form>`;
 }
 
-function lessonPage(m, today) {
+function lessonPage(m, today, events) {
   const info = [m.place, m.capacity, m.bring].filter(Boolean).map((x) => `<li>${esc(x)}</li>`).join('');
-  const slots = slotsHtml(slotsFor(m, today));
+  const slots = slotsHtml(slotsFor(m, today, events));
   const body =
     `<a href="/">‹ レッスン一覧</a><h1>${esc(m.name)}</h1>` +
     `<p class="lead">${esc(m.duration)} ／ ${esc(m.price)}</p>` +
@@ -125,7 +139,7 @@ function notFound() {
 }
 
 export default {
-  async fetch(request) {
+  async fetch(request, env, ctx, fetcher = fetch) {
     const url = new URL(request.url);
     if (request.method !== 'GET' && request.method !== 'HEAD') {
       return new Response('Method Not Allowed', { status: 405, headers: { Allow: 'GET, HEAD' } });
@@ -134,6 +148,10 @@ export default {
     if (path === '/') return listPage();
     const hit = path.match(/^\/lesson\/([a-z0-9-]+)$/);
     const m = hit && menus.find((x) => x.id === hit[1]);
-    return m ? lessonPage(m, todayJst()) : notFound();
+    if (!m) return notFound();
+    const { events, source } = await loadEvents(fetcher);
+    const res = lessonPage(m, todayJst(), events);
+    res.headers.set('X-Calendar-Source', source);
+    return res;
   },
 };

@@ -3,7 +3,9 @@ import assert from 'node:assert/strict';
 import worker, { esc, jpDate } from '../src/index.js';
 import { menus, slotsFor, todayJst } from '../src/menus.js';
 
-const get = (path, method = 'GET') => worker.fetch(new Request('https://example.test' + path, { method }));
+// テストではホームページに通信せず、公開時点のコピーを使う
+const offline = async () => { throw new Error('offline'); };
+const get = (path, method = 'GET', fetcher = offline) => worker.fetch(new Request('https://example.test' + path, { method }), {}, {}, fetcher);
 
 test('一覧ページに全メニューへのリンクが出る', async () => {
   const res = await get('/');
@@ -72,3 +74,23 @@ test('曜日の自動計算と文字の安全処理', () => {
   assert.equal(jpDate('2026-12-20'), '12月20日（日）');
   assert.equal(esc('<a href="x">&\''), '&lt;a href=&quot;x&quot;&gt;&amp;&#39;');
 });
+
+test('ホームページのカレンダーを読めたら、その内容で日程を出す', async () => {
+  const live = [{ date: '2099-01-05', kind: 'group', time: '10:00〜11:30', remaining: 2 }];
+  const fake = async (url) => {
+    assert.ok(url.includes('github.io/mamalima/data/events.json'));
+    return new Response(JSON.stringify(live));
+  };
+  const res = await get('/lesson/group', 'GET', fake);
+  assert.equal(res.headers.get('X-Calendar-Source'), 'live');
+  const html = await res.text();
+  assert.ok(html.includes('1月5日（月）'));
+  assert.ok(html.includes('残り2席'));
+});
+
+test('ホームページが読めないときは公開時点のコピーを使う', async () => {
+  const res = await get('/lesson/group', 'GET', async () => new Response('err', { status: 500 }));
+  assert.equal(res.headers.get('X-Calendar-Source'), 'fallback');
+  assert.equal(res.status, 200);
+});
+
