@@ -168,6 +168,19 @@ test('メール設定の形式違いを、どこが違うか具体的に教え�
   const { mailProblem } = await import('../src/mail.js');
   assert.equal(mailProblem({ NOTIFY_MAIL_URL: MAIL_URL }), null);
   assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'abc' }).includes('script.google.com'));
-  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }).includes('?key='));
-  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec?key=12ab' }).includes('切れて'));
+  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }).includes('NOTIFY_MAIL_KEY'));
+  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'https://script.google.com/home/projects/abc/edit' }).includes('ウェブアプリのURL'));
+
 });
+
+test('ウェブアプリのURLだけ登録して、合言葉は NOTIFY_MAIL_KEY から付ける', async () => {
+  const { mailUrl, mailReady } = await import('../src/mail.js');
+  const key = 'b'.repeat(64);
+  const exec = 'https://script.google.com/macros/s/AKfy-123_x/exec';
+  assert.equal(mailUrl({ NOTIFY_MAIL_URL: exec, NOTIFY_MAIL_KEY: key }), `${exec}?key=${key}`);
+  assert.equal(mailUrl({ NOTIFY_MAIL_URL: ` ${exec}\n`, NOTIFY_MAIL_KEY: key }), `${exec}?key=${key}`);
+  assert.equal(mailUrl({ NOTIFY_MAIL_URL: 'https://script.google.com/a/macros/example.com/s/AK/exec', NOTIFY_MAIL_KEY: key }), `https://script.google.com/a/macros/example.com/s/AK/exec?key=${key}`);
+  assert.equal(mailReady({ NOTIFY_MAIL_URL: exec, NOTIFY_MAIL_KEY: 'short' }), false);
+  assert.equal(mailReady({ NOTIFY_MAIL_URL: 'https://evil.example/macros/s/x/exec', NOTIFY_MAIL_KEY: key }), false);
+});
+

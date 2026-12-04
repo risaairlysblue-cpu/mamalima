@@ -5,18 +5,16 @@
  * 送り先は自分自身のアドレスだけなので、ほかの人に送られることはありません。
  *
  * 【設置手順】
- *  1. https://script.google.com を開き「新しいプロジェクト」
- *  2. 表示されたコードを全部消して、このファイルの中身を貼り付け、保存（フロッピーのマーク）
- *  3. 右上の「デプロイ」→「新しいデプロイ」
- *     ・種類を選択（歯車）→「ウェブアプリ」
- *     ・次のユーザーとして実行：自分
- *     ・アクセスできるユーザー：全員
- *     →「デプロイ」→ 承認を求められたら許可する
- *  4. 上の関数の選択欄で「setup」を選んで「実行」
- *  5. 下の「実行ログ」に出た「https://script.google.com/...?key=...」を全部コピーして、
- *     Cloudflare の「変数とシークレット」に、名前 NOTIFY_MAIL_URL のシークレットとして登録
- *     （この文字列は合言葉入りなので、チャットやSNSには貼らないでください）
+ *  1. https://script.google.com で「新しいプロジェクト」を作り、このファイルの中身を貼り付けて保存
+ *  2. 下の KEY に合言葉（Cloudflare の NOTIFY_MAIL_KEY と同じもの）が入っていることを確認
+ *  3. 「デプロイ」→「新しいデプロイ」→ 歯車 →「ウェブアプリ」
+ *     ・次のユーザーとして実行：自分　・アクセスできるユーザー：全員　→「デプロイ」→ 許可
+ *  4. 表示された「ウェブアプリのURL」（…/exec）を、Cloudflare に NOTIFY_MAIL_URL（シークレット）として登録
+ *  コードを貼り替えたときは「デプロイ」→「デプロイを管理」→ 鉛筆 → バージョン「新バージョン」→「デプロイ」
  */
+
+// 合言葉（Cloudflare の NOTIFY_MAIL_KEY と同じ値）。公開しないこと。
+var KEY = '';
 
 function setup() {
   var props = PropertiesService.getScriptProperties();
@@ -38,7 +36,7 @@ function doPost(e) {
   var out = function (obj) {
     return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
   };
-  var key = PropertiesService.getScriptProperties().getProperty('KEY');
+  var key = KEY || PropertiesService.getScriptProperties().getProperty('KEY');
   if (!key || !e || !e.parameter || e.parameter.key !== key) return out({ ok: false, error: 'key' });
 
   var data = {};
