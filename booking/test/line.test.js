@@ -163,3 +163,11 @@ test('実行ログの時刻や「情報」ごとコピーしても、URL部分�
   assert.equal(mailMisconfigured({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }), true);
   assert.equal(mailMisconfigured({}), false);
 });
+
+test('メール設定の形式違いを、どこが違うか具体的に教える', async () => {
+  const { mailProblem } = await import('../src/mail.js');
+  assert.equal(mailProblem({ NOTIFY_MAIL_URL: MAIL_URL }), null);
+  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'abc' }).includes('script.google.com'));
+  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec' }).includes('?key='));
+  assert.ok(mailProblem({ NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/abc/exec?key=12ab' }).includes('切れて'));
+});

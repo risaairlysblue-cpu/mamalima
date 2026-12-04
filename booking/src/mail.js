@@ -29,3 +29,13 @@ export async function sendMail(env, fetcher, { subject, body, replyTo }) {
     return false;
   }
 }
+
+// 形式が違うときに、どこが違うかを教える（値そのものは表示しない）
+export function mailProblem(env) {
+  const v = String(env.NOTIFY_MAIL_URL || '');
+  if (!v || mailUrl(env)) return null;
+  if (!v.includes('script.google.com')) return 'Apps Script のURL（https://script.google.com/…）が入っていません。';
+  if (!v.includes('?key=')) return 'URLの最後に「?key=…」（合言葉）が付いていません。デプロイ画面のURLではなく、setup を実行したときの実行ログに出た1行を登録してください。';
+  return '「?key=」のあとの合言葉が途中で切れているようです。実行ログの1行を最後まで全部コピーしてください。';
+}
+
