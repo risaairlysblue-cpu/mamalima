@@ -8,7 +8,7 @@ import { isAccepting, setSetting, listBookings, cancelBooking, recentFailures, r
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
-import { mailReady, mailMisconfigured, mailProblem, sendMail } from './mail.js';
+import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -125,7 +125,15 @@ async function dashboard(env, view, flash) {
   return page('管理画面 | MamaLima', body, { wide: true });
 }
 
-const FLASH = { mailsent: 'テストメールを送りました。Gmailに届いたか確認してください（迷惑メールフォルダもご確認ください）。', mailfail: 'テストメールを送れませんでした。Apps Script の設定を確認してください。', linesent: 'テスト通知を送りました。LINEに届いたか確認してください。', linefail: 'テスト通知を送れませんでした。LINEの設定（トークン・通知先）を確認してください。', unlinked: 'LINE通知を解除しました。', code: '登録コードを発行しました。', on: '予約受付を開始しました。', off: '予約受付を停止しました。', cancelled: 'キャンセルにしました。', notfound: 'その予約は見つからないか、すでにキャンセル済みです。' };
+const FLASH = {
+  mailfail_key: 'テストメールを送れませんでした（合言葉が一致しません）。Apps Script に最新のコードを貼り付けて保存し、「新しいデプロイ」で出たURLを NOTIFY_MAIL_URL に登録しているか確認してください。',
+  mailfail_html: 'テストメールを送れませんでした（Apps Script がログイン画面かエラー画面を返しました）。デプロイの「アクセスできるユーザー」が「全員」になっているか、デプロイ時の許可が済んでいるか確認してください。',
+  mailfail_notfound: 'テストメールを送れませんでした（URLが見つかりません）。デプロイを削除・アーカイブしていないか、NOTIFY_MAIL_URL が最新のURLか確認してください。',
+  mailfail_http: 'テストメールを送れませんでした（Apps Script からエラーが返りました）。しばらくしてから、もう一度お試しください。',
+  mailfail_script: 'テストメールを送れませんでした（Apps Script の中でエラーが起きました）。Apps Script の「実行数」でエラーの内容を確認してください。',
+  mailfail_network: 'テストメールを送れませんでした（Apps Script から返事がありませんでした）。しばらくしてから、もう一度お試しください。',
+  mailfail_config: 'メール通知の設定が完了していません。',
+  mailsent: 'テストメールを送りました。Gmailに届いたか確認してください（迷惑メールフォルダもご確認ください）。', mailfail: 'テストメールを送れませんでした。Apps Script の設定を確認してください。', linesent: 'テスト通知を送りました。LINEに届いたか確認してください。', linefail: 'テスト通知を送れませんでした。LINEの設定（トークン・通知先）を確認してください。', unlinked: 'LINE通知を解除しました。', code: '登録コードを発行しました。', on: '予約受付を開始しました。', off: '予約受付を停止しました。', cancelled: 'キャンセルにしました。', notfound: 'その予約は見つからないか、すでにキャンセル済みです。' };
 
 export async function handleAdmin(request, env, path, fetcher) {
   const secret = env.ADMIN_PASSWORD;
@@ -177,8 +185,8 @@ export async function handleAdmin(request, env, path, fetcher) {
     return redirect(`/admin?done=${ok ? 'linesent' : 'linefail'}`);
   }
   if (path === '/admin/mail/test') {
-    const ok = await sendMail(env, fetcher, { subject: '【テスト】MamaLima 予約通知', body: 'MamaLima 予約通知のテストメールです。\n新しい予約が入ると、このようにお知らせします。' });
-    return redirect(`/admin?done=${ok ? 'mailsent' : 'mailfail'}`);
+    const r = await sendMailDetailed(env, fetcher, { subject: '【テスト】MamaLima 予約通知', body: 'MamaLima 予約通知のテストメールです。\n新しい予約が入ると、このようにお知らせします。' });
+    return redirect(`/admin?done=${r.ok ? 'mailsent' : 'mailfail_' + r.reason}`);
   }
   if (path === '/admin/line/unlink') {
     await unlink(db);

@@ -22,23 +22,40 @@ export const mailReady = (env) => !!mailUrl(env);
 // 登録はされているが、形式が違う
 export const mailMisconfigured = (env) => !!(env.NOTIFY_MAIL_URL && !mailUrl(env));
 
-export async function sendMail(env, fetcher, { subject, body, replyTo }) {
-  if (!mailReady(env)) return false;
+// 送信して、結果と失敗の理由を返す（理由はお客さまの情報を含まない短い記号）
+export async function sendMailDetailed(env, fetcher, { subject, body, replyTo }) {
+  if (!mailReady(env)) return { ok: false, reason: 'config' };
+  let res;
   try {
-    const res = await fetcher(mailUrl(env), {
+    res = await fetcher(mailUrl(env), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ subject, body, replyTo }),
       redirect: 'follow',
       signal: AbortSignal.timeout(15000),
     });
-    if (!res.ok) return false;
-    const data = await res.json().catch(() => ({}));
-    return data.ok === true;
   } catch (e) {
-    console.log('mail notify failed'); // 個人情報はログに出さない
-    return false;
+    console.log('mail notify failed: network'); // 個人情報はログに出さない
+    return { ok: false, reason: 'network' };
   }
+  if (res.status === 404) return { ok: false, reason: 'notfound' };
+  if (!res.ok) return { ok: false, reason: 'http' };
+  const text = await res.text();
+  let data = null;
+  try {
+    data = JSON.parse(text);
+  } catch (e) {
+    console.log('mail notify failed: not json');
+    return { ok: false, reason: 'html' };
+  }
+  if (data && data.ok === true) return { ok: true };
+  const reason = data && data.error === 'key' ? 'key' : 'script';
+  console.log(`mail notify failed: ${reason}`);
+  return { ok: false, reason };
+}
+
+export async function sendMail(env, fetcher, msg) {
+  return (await sendMailDetailed(env, fetcher, msg)).ok;
 }
 
 // 形式が違うときに、どこが違うかを教える（値そのものは表示しない）

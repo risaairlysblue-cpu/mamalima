@@ -184,3 +184,17 @@ test('ウェブアプリのURLだけ登録して、合言葉は NOTIFY_MAIL_KEY 
   assert.equal(mailReady({ NOTIFY_MAIL_URL: 'https://evil.example/macros/s/x/exec', NOTIFY_MAIL_KEY: key }), false);
 });
 
+
+test('テストメールの失敗理由を見分ける', async () => {
+  const { sendMailDetailed } = await import('../src/mail.js');
+  const env = { NOTIFY_MAIL_URL: 'https://script.google.com/macros/s/AK/exec', NOTIFY_MAIL_KEY: 'c'.repeat(64) };
+  const msg = { subject: 's', body: 'b' };
+  const reply = (body, status = 200) => async () => new Response(body, { status });
+  assert.deepEqual(await sendMailDetailed(env, reply('{"ok":true}'), msg), { ok: true });
+  assert.equal((await sendMailDetailed(env, reply('{"ok":false,"error":"key"}'), msg)).reason, 'key');
+  assert.equal((await sendMailDetailed(env, reply('<html>login</html>'), msg)).reason, 'html');
+  assert.equal((await sendMailDetailed(env, reply('nf', 404), msg)).reason, 'notfound');
+  assert.equal((await sendMailDetailed(env, reply('{"ok":false,"error":"json"}'), msg)).reason, 'script');
+  assert.equal((await sendMailDetailed(env, async () => { throw new Error('x'); }, msg)).reason, 'network');
+  assert.equal((await sendMailDetailed({}, reply(''), msg)).reason, 'config');
+});
