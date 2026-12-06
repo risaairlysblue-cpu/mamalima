@@ -48,6 +48,7 @@ test('リマインド文：レッスン名・日時・連絡先が入り、電�
   assert.equal(r.to, 'mama@example.com');
   assert.match(r.subject, /明日のご予約/);
   assert.match(r.body, /山田 花子 さま/);
+  assert.match(r.body, /MamaLimaのリサです/);
   assert.match(r.body, /奈良おもちゃ美術館/);
   assert.match(r.body, /バスタオル/);
   assert.match(r.body, /前半/);

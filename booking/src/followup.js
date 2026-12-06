@@ -53,7 +53,7 @@ export function reminderContent(m, row) {
     subject: `【MamaLima】明日のご予約のご案内（${jpDate(row.date)} ${row.time_label}）`,
     body:
       `${row.last_name} ${row.first_name} さま\n\n` +
-      `MamaLima です。明日のご予約のご案内をお送りします。\n` +
+      `MamaLimaのリサです。明日のご予約のご案内をお送りします。\n` +
       `お子さまとお会いできるのを楽しみにしています。\n\n` +
       `${lines.join('\n')}\n\n` +
       `お子さまの体調がすぐれないときや、ご都合が悪くなったときは、どうぞ無理をなさらず、\n` +
