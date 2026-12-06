@@ -102,3 +102,33 @@ export async function deleteExpired(db, today, nowMs = Date.now()) {
   await db.prepare('DELETE FROM login_failures WHERE at < ?1').bind(nowMs - 24 * 3600 * 1000).run();
   return { cutoff, deleted: (res.meta && res.meta.changes) || 0 };
 }
+
+export async function getBooking(db, id) {
+  return db.prepare('SELECT * FROM bookings WHERE id = ?1').bind(id).first();
+}
+
+// 前日リマインドを送る予約（その日の確定済みで、まだ送っていないもの）
+export async function bookingsToRemind(db, date) {
+  const { results } = await db
+    .prepare("SELECT * FROM bookings WHERE status = 'confirmed' AND date = ?1 AND reminded_at IS NULL ORDER BY start_min, id")
+    .bind(date)
+    .all();
+  return results;
+}
+
+export async function markReminded(db, id, at) {
+  await db.prepare('UPDATE bookings SET reminded_at = ?2 WHERE id = ?1').bind(id, at).run();
+}
+
+// カレンダーにまだ登録されていない、今日以降の確定済みの予約
+export async function bookingsWithoutCalendar(db, fromDate, limit = 20) {
+  const { results } = await db
+    .prepare("SELECT * FROM bookings WHERE status = 'confirmed' AND date >= ?1 AND cal_event_id IS NULL ORDER BY date, start_min LIMIT ?2")
+    .bind(fromDate, limit)
+    .all();
+  return results;
+}
+
+export async function setCalendarId(db, id, eventId) {
+  await db.prepare('UPDATE bookings SET cal_event_id = ?2 WHERE id = ?1').bind(id, eventId).run();
+}

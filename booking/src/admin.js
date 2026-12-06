@@ -9,6 +9,7 @@ import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, 
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
+import { followupReady, lastKnownGasVersion, removeFromCalendar, reminderContent, tomorrowJst } from './followup.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -78,6 +79,22 @@ async function lineBox(env) {
   );
 }
 
+async function followBox(env) {
+  if (!mailReady(env)) return '';
+  const v = await lastKnownGasVersion(env.DB);
+  const status = v >= 2 ? '動いています' : v === 1 ? 'Apps Script の更新が必要です' : 'まだ確認していません';
+  const note =
+    v >= 2
+      ? '毎日18時に、翌日ご予約の方へリマインドメールを送ります。予約は Google カレンダーにも登録されます。'
+      : 'Apps Script を新しいコード（バージョン2）に更新すると使えるようになります。更新したら「確認する」を押してください。';
+  return (
+    `<div class="card"><div class="row"><span>前日リマインド・カレンダー登録：<strong>${status}</strong></span>` +
+    `<div class="row"><form method="post" action="/admin/gas/check"><button class="small-btn">確認する</button></form>` +
+    `<form method="post" action="/admin/remind/sample"><button class="small-btn">リマインドの見本を受け取る</button></form></div></div>` +
+    `<p style="margin:6px 0 0;font-size:13px">${note}</p></div>`
+  );
+}
+
 function mailBox(env) {
   if (mailMisconfigured(env)) {
     return `<div class="card"><strong>メール通知：登録の形式が違うようです</strong><p style="margin:6px 0 0;font-size:13px">${esc(mailProblem(env))}</p></div>`;
@@ -117,6 +134,7 @@ async function dashboard(env, view, flash) {
     `<p style="margin:8px 0 0;font-size:13px">日程は、ホームページのカレンダーから自動で表示されます。</p></div>` +
     (await lineBox(env)) +
     mailBox(env) +
+    (await followBox(env)) +
     `<div class="row" style="margin-top:14px"><span>${past ? '過去90日の予約' : '今日以降の予約'}</span>` +
     `<a href="/admin${past ? '' : '?view=past'}">${past ? '今日以降の予約を見る' : '過去の予約を見る'}</a></div>` +
     (list || `<p class="center" style="margin:30px 0">${past ? '過去90日の予約はありません。' : 'まだ予約はありません。'}</p>`) +
@@ -126,6 +144,9 @@ async function dashboard(env, view, flash) {
 }
 
 const FLASH = {
+  gasok: '前日リマインドとカレンダー登録が使えるようになりました。',
+  gasold: 'Apps Script がまだ新しいコード（バージョン2）になっていないようです。「デプロイを管理」→ 鉛筆 →「新バージョン」でデプロイしたか確認してください。',
+  samplesent: 'リマインドメールの見本を、MamaLima の Gmail に送りました。',
   mailfail_key: 'テストメールを送れませんでした（合言葉が一致しません）。Apps Script に最新のコードを貼り付けて保存し、「新しいデプロイ」で出たURLを NOTIFY_MAIL_URL に登録しているか確認してください。',
   mailfail_html: 'テストメールを送れませんでした（Apps Script がログイン画面かエラー画面を返しました）。デプロイの「アクセスできるユーザー」が「全員」になっているか、デプロイ時の許可が済んでいるか確認してください。',
   mailfail_notfound: 'テストメールを送れませんでした（URLが見つかりません）。デプロイを削除・アーカイブしていないか、NOTIFY_MAIL_URL が最新のURLか確認してください。',
@@ -195,7 +216,19 @@ export async function handleAdmin(request, env, path, fetcher) {
   if (path === '/admin/cancel') {
     const id = Number(form.get('id'));
     const ok = Number.isInteger(id) && (await cancelBooking(db, id, new Date().toISOString()));
+    if (ok) await removeFromCalendar(env, fetcher, id).catch(() => false);
     return redirect(`/admin?done=${ok ? 'cancelled' : 'notfound'}`);
+  }
+  if (path === '/admin/gas/check') {
+    const ok = await followupReady(env, fetcher);
+    return redirect(`/admin?done=${ok ? 'gasok' : 'gasold'}`);
+  }
+  if (path === '/admin/remind/sample') {
+    const sample = reminderContent(menuById('personal'), {
+      date: tomorrowJst(), time_label: '10:00〜11:30', last_name: '（お客さまの姓）', first_name: '（名）', email: '', answers: '{}',
+    });
+    const r = await sendMailDetailed(env, fetcher, { subject: `【見本】${sample.subject}`, body: `※ お客さまに届くリマインドメールの見本です（実際の予約ではありません）。\n\n${'-'.repeat(30)}\n${sample.body}` });
+    return redirect(`/admin?done=${r.ok ? 'samplesent' : 'mailfail_' + r.reason}`);
   }
   return redirect('/admin');
 }

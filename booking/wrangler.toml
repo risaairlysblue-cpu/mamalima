@@ -14,6 +14,7 @@ database_name = "mamalima-booking"
 database_id = "05ca7ee9-736c-4b5a-aeba-e26941813046"
 migrations_dir = "migrations"
 
-# 毎日 日本時間 午前3時17分（UTC 18:17）に、保管期間を過ぎた予約を削除
+# 毎日 日本時間 午前3時17分（UTC 18:17）：保管期間を過ぎた予約を削除・カレンダーの登録漏れを補う
+# 毎日 日本時間 18時（UTC 9:00）：翌日のご予約の方へリマインドメール
 [triggers]
-crons = ["17 18 * * *"]
+crons = ["17 18 * * *", "0 9 * * *"]

@@ -9,6 +9,7 @@ import { isAccepting, confirmedBookings, insertBooking, findByRequestId, deleteE
 import { handleAdmin } from './admin.js';
 import { handleWebhook, notifyAdmin } from './line.js';
 import { sendMail } from './mail.js';
+import { addBookingToCalendar, sendReminders, syncCalendar } from './followup.js';
 import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
 
 export { esc, jpDate };
@@ -241,21 +242,33 @@ async function handleBooking(request, env, m, fetcher, ctx) {
   }
   // LINE通知は裏で送る（失敗しても予約は完了）
   const origin = new URL(request.url).origin;
+  const saved = await findByRequestId(db, v.rid);
   const sending = Promise.all([
     notifyAdmin(env, fetcher, notifyText(m, booking, origin)),
     sendMail(env, fetcher, mailContent(m, booking, origin)),
+    saved ? addBookingToCalendar(env, fetcher, saved.id).catch(() => false) : false,
   ]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(sending);
   else await sending;
   return donePage(m, booking);
 }
 
+export const REMIND_CRON = '0 9 * * *';
+
 export default {
-  // 毎日1回（日本時間 午前3時17分）：保管期間（予約日から1年）を過ぎた予約を削除
-  async scheduled(event, env) {
+  // 毎日 日本時間18時：翌日のご予約の方へリマインドメール
+  // 毎日 日本時間 午前3時17分：保管期間（予約日から1年）を過ぎた予約を削除し、カレンダーの登録漏れを補う
+  async scheduled(event, env, ctx, fetcher = fetch) {
     if (!env.DB) return;
+    if (event && event.cron === REMIND_CRON) {
+      const r = await sendReminders(env, fetcher);
+      console.log(`reminders sent: ${r.sent}, failed: ${r.failed}${r.skipped ? ' (apps script v2 not ready)' : ''}`);
+      return;
+    }
     const { deleted } = await deleteExpired(env.DB, todayJst());
     console.log(`expired bookings deleted: ${deleted}`);
+    const added = await syncCalendar(env, fetcher);
+    console.log(`calendar events added: ${added}`);
   },
 
   async fetch(request, env = {}, ctx, fetcher = fetch) {

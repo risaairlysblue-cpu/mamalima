@@ -1,6 +1,6 @@
 // Gmail への通知（Google Apps Script 経由。booking/gas/notify.gs を参照）
 // 必要な Secret：NOTIFY_MAIL_URL（Apps Script のウェブアプリURL + ?key=合言葉）
-// 送り先は Apps Script を作った人自身の Gmail だけ。
+// 講師へのお知らせのほか、バージョン2からはお客さまへの前日リマインドと Google カレンダー登録もここを通す。
 
 // Apps Script のウェブアプリURL（…/exec）
 const EXEC_RE = /https:\/\/script\.google\.com\/(?:a\/macros\/[^/\s]+|macros)\/s\/[^/\s?]+\/exec/;
@@ -22,36 +22,60 @@ export const mailReady = (env) => !!mailUrl(env);
 // 登録はされているが、形式が違う
 export const mailMisconfigured = (env) => !!(env.NOTIFY_MAIL_URL && !mailUrl(env));
 
-// 送信して、結果と失敗の理由を返す（理由はお客さまの情報を含まない短い記号）
-export async function sendMailDetailed(env, fetcher, { subject, body, replyTo }) {
+// Apps Script にお願いを送って、結果と失敗の理由を返す（理由はお客さまの情報を含まない短い記号）
+export async function gasCall(env, fetcher, payload) {
   if (!mailReady(env)) return { ok: false, reason: 'config' };
   let res;
   try {
     res = await fetcher(mailUrl(env), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ subject, body, replyTo }),
+      body: JSON.stringify(payload),
       redirect: 'follow',
-      signal: AbortSignal.timeout(15000),
+      signal: AbortSignal.timeout(20000),
     });
   } catch (e) {
-    console.log('mail notify failed: network'); // 個人情報はログに出さない
+    console.log(`gas ${payload.action || 'notify'} failed: network`); // 個人情報はログに出さない
     return { ok: false, reason: 'network' };
   }
   if (res.status === 404) return { ok: false, reason: 'notfound' };
   if (!res.ok) return { ok: false, reason: 'http' };
-  const text = await res.text();
   let data = null;
   try {
-    data = JSON.parse(text);
+    data = JSON.parse(await res.text());
   } catch (e) {
-    console.log('mail notify failed: not json');
+    console.log(`gas ${payload.action || 'notify'} failed: not json`);
     return { ok: false, reason: 'html' };
   }
-  if (data && data.ok === true) return { ok: true };
+  if (data && data.ok === true) return { ok: true, data };
   const reason = data && data.error === 'key' ? 'key' : 'script';
-  console.log(`mail notify failed: ${reason}`);
+  console.log(`gas ${payload.action || 'notify'} failed: ${reason}`);
   return { ok: false, reason };
+}
+
+// 講師へのお知らせメール
+export async function sendMailDetailed(env, fetcher, { subject, body, replyTo }) {
+  const r = await gasCall(env, fetcher, { subject, body, replyTo });
+  return r.ok ? { ok: true } : r;
+}
+
+// Apps Script のバージョンを確かめる（2以上ならリマインド・カレンダーに対応）。
+// 古いスクリプトは JSON を返さないので 1 とみなす。届かなければ 0。
+export async function gasVersion(env, fetcher) {
+  if (!mailReady(env)) return 0;
+  try {
+    const res = await fetcher(`${mailUrl(env)}&action=ping`, { redirect: 'follow', signal: AbortSignal.timeout(15000) });
+    if (!res.ok) return 0;
+    const text = await res.text();
+    try {
+      const d = JSON.parse(text);
+      return d && d.ok === true ? Number(d.v) || 1 : 0;
+    } catch (e) {
+      return text.includes('MamaLima') ? 1 : 0;
+    }
+  } catch (e) {
+    return 0;
+  }
 }
 
 export async function sendMail(env, fetcher, msg) {
