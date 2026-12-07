@@ -12,7 +12,7 @@ export function makeD1() {
     all: async () => ({ results: raw.prepare(sql).all(...args) }),
     run: async () => {
       const r = raw.prepare(sql).run(...args);
-      return { meta: { changes: Number(r.changes) } };
+      return { meta: { changes: Number(r.changes), last_row_id: Number(r.lastInsertRowid) } };
     },
   });
   return { prepare: (sql) => stmt(sql), batch: async (list) => { const out = []; for (const s of list) out.push(await s.run()); return out; }, raw };

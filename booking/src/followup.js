@@ -1,12 +1,11 @@
 // 予約のあとの自動のお仕事（Google Apps Script バージョン2 が必要）
-//  ・お客さまへの前日リマインドメール（毎日18時）
 //  ・Google カレンダーへの登録（予約が入ったとき／キャンセルで削除／毎晩、登録漏れを補う）
 // どれも失敗しても予約そのものには影響させない。個人情報はログに出さない。
 
 import { menuById, todayJst } from './menus.js';
-import { jpDate, LINE_URL } from './ui.js';
+import { jpDate } from './ui.js';
 import { gasCall, gasVersion } from './mail.js';
-import { getSetting, setSetting, bookingsToRemind, markReminded, bookingsWithoutCalendar, setCalendarId, getBooking } from './db.js';
+import { getSetting, setSetting, bookingsWithoutCalendar, setCalendarId, getBooking } from './db.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoJst = (date, min) => `${date}T${pad(Math.floor(min / 60))}:${pad(min % 60)}:00+09:00`;
@@ -39,49 +38,6 @@ export async function lastKnownGasVersion(db) {
   return Number(await getSetting(db, 'gas_version', '0')) || 0;
 }
 
-// ---- 前日リマインド ----
-
-export function reminderContent(m, row) {
-  const lines = [`■ レッスン：${m.name}`, `■ 日時：${jpDate(row.date)} ${row.time_label}`];
-  if (m.place) lines.push(`■ 場所：${m.place}`);
-  if (m.bring) lines.push(`■ ${m.bring}`);
-  if (m.payNote) lines.push(`■ ${m.payNote}`);
-  const shoot = extraLines(m, row).trim();
-  if (shoot) lines.push(...shoot.split('\n').map((l) => `■ ${l}`));
-  return {
-    to: row.email,
-    subject: `【MamaLima】明日のご予約のご案内（${jpDate(row.date)} ${row.time_label}）`,
-    body:
-      `${row.last_name} ${row.first_name} さま\n\n` +
-      `MamaLimaのリサです。明日のご予約のご案内をお送りします。\n` +
-      `お子さまとお会いできるのを楽しみにしています。\n\n` +
-      `${lines.join('\n')}\n\n` +
-      `お子さまの体調がすぐれないときや、ご都合が悪くなったときは、どうぞ無理をなさらず、\n` +
-      `このメールへの返信か、LINE（${LINE_URL}）でお気軽にご連絡ください。\n\n` +
-      `お気をつけてお越しください。\n\n` +
-      `MamaLima\n`,
-  };
-}
-
-// 翌日のご予約の方へリマインドを送る。送れた件数を返す。
-export async function sendReminders(env, fetcher, now = new Date()) {
-  const db = env.DB;
-  if (!db || !(await followupReady(env, fetcher))) return { sent: 0, failed: 0, skipped: true };
-  const rows = await bookingsToRemind(db, tomorrowJst(now));
-  let sent = 0;
-  let failed = 0;
-  for (const row of rows) {
-    const m = menuById(row.menu_id);
-    if (!m || !row.email) continue;
-    const r = await gasCall(env, fetcher, { action: 'remind', ...reminderContent(m, row) });
-    if (r.ok) {
-      await markReminded(db, row.id, now.toISOString());
-      sent++;
-    } else failed++;
-  }
-  return { sent, failed, skipped: false };
-}
-
 // ---- Google カレンダー ----
 
 export function calendarEvent(m, row) {
@@ -111,8 +67,10 @@ export async function addToCalendar(env, fetcher, row) {
 }
 
 // 予約が入ったとき
+const calendarOn = async (db) => (await getSetting(db, 'svc_calendar', '1')) !== '0';
+
 export async function addBookingToCalendar(env, fetcher, bookingId) {
-  if (!env.DB || (await lastKnownGasVersion(env.DB)) < 2) return false;
+  if (!env.DB || (await lastKnownGasVersion(env.DB)) < 2 || !(await calendarOn(env.DB))) return false;
   const row = await getBooking(env.DB, bookingId);
   return row ? addToCalendar(env, fetcher, row) : false;
 }
@@ -129,7 +87,7 @@ export async function removeFromCalendar(env, fetcher, bookingId) {
 
 // 毎晩：登録できていない予約（バージョン2にする前の予約や、一時的な失敗）をまとめて登録する
 export async function syncCalendar(env, fetcher, now = new Date()) {
-  if (!env.DB || !(await followupReady(env, fetcher))) return 0;
+  if (!env.DB || !(await calendarOn(env.DB)) || !(await followupReady(env, fetcher))) return 0;
   let n = 0;
   for (const row of await bookingsWithoutCalendar(env.DB, todayJst(now))) {
     if (await addToCalendar(env, fetcher, row)) n++;

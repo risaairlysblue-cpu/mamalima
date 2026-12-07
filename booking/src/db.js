@@ -100,6 +100,9 @@ export async function deleteExpired(db, today, nowMs = Date.now()) {
   const cutoff = new Date(Date.UTC(y - 1, m - 1, d)).toISOString().slice(0, 10);
   const res = await db.prepare('DELETE FROM bookings WHERE date < ?1').bind(cutoff).run();
   await db.prepare('DELETE FROM login_failures WHERE at < ?1').bind(nowMs - 24 * 3600 * 1000).run();
+  // 消えた予約の配信予定と、1年以上使っていないLINEの紐付けも消す
+  await db.prepare('DELETE FROM deliveries WHERE booking_id NOT IN (SELECT id FROM bookings)').run();
+  await db.prepare('DELETE FROM line_links WHERE verified_at < ?1').bind(new Date(nowMs - 365 * 86400000).toISOString()).run();
   return { cutoff, deleted: (res.meta && res.meta.changes) || 0 };
 }
 

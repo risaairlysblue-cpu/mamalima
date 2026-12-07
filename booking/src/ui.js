@@ -52,7 +52,7 @@ form{margin:0}
 .box{background:var(--beige);border:1px solid var(--line);border-radius:20px;padding:22px;margin-top:20px}
 label,legend{display:block;margin:15px 0 5px;padding:0}
 fieldset{border:0;margin:0;padding:0}
-input,textarea{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px;font:inherit;color:var(--text)}
+input,textarea,select{width:100%;border:1px solid var(--line);background:#fff;border-radius:10px;padding:13px;font:inherit;color:var(--text)}
 .names{display:flex;gap:12px}.names>div{flex:1;min-width:0}
 .radio{display:flex;align-items:center;gap:10px;margin:8px 0;font-size:17px;cursor:pointer}
 .radio input{appearance:none;-webkit-appearance:none;flex:none;width:28px;height:28px;margin:0;padding:0;border:2px solid #9a8f88;border-radius:50%;background:#fff;display:grid;place-content:center;cursor:pointer}
@@ -76,6 +76,11 @@ footer{text-align:center;font-size:12px;margin-top:28px}
 .card .head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;font-weight:600}
 .small-btn{border:1px solid var(--rose);background:#fff;color:var(--rose);border-radius:20px;padding:6px 16px;font:inherit;font-size:14px;cursor:pointer}
 .row{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.nav{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;margin:0 0 8px}.nav a{padding:6px 14px;border-radius:20px;border:1px solid var(--line);background:#fff;text-decoration:none;font-size:14px}.nav a.on{background:var(--accent);border-color:var(--accent);color:#fff}
+.small{font-size:13px}.muted{color:var(--soft)}
+.check{display:flex;align-items:center;gap:8px;margin:6px 0}.check input{width:auto}
+.ph{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}.ph code{background:var(--beige);border:1px solid var(--line);border-radius:8px;padding:0 8px;font-size:13px}
+table.list{width:100%;border-collapse:collapse;font-size:14px}table.list td,table.list th{border-bottom:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
 .tag{display:inline-block;background:var(--pink);color:#8a5850;border-radius:12px;padding:0 10px;font-size:13px}
 `;
 

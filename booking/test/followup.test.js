@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { REMIND_CRON } from '../src/index.js';
-import { reminderContent, calendarEvent, sendReminders, syncCalendar, tomorrowJst } from '../src/followup.js';
+import worker from '../src/index.js';
+import { calendarEvent, syncCalendar, tomorrowJst } from '../src/followup.js';
+import { scheduleAll, processDue } from '../src/deliveries.js';
+import { render, placeholderValues, DEFAULT_TEMPLATES } from '../src/templates.js';
 import { menuById } from '../src/menus.js';
 import { makeD1 } from './d1.js';
 
@@ -40,54 +42,66 @@ function fakeGas(version = 2) {
 const envWith = (DB) => ({ DB, NOTIFY_MAIL_URL: GAS, NOTIFY_MAIL_KEY: KEY, ADMIN_PASSWORD: 'pw-123456789' });
 const NOW = new Date('2026-12-07T09:00:00Z'); // 日本時間 12/7 18:00
 
+const remindBody = DEFAULT_TEMPLATES.find((t) => t.key === 'remind_day_before').body;
+
 test('リマインド文：レッスン名・日時・連絡先が入り、電話番号などは入らない', () => {
-  const r = reminderContent(menuById('photo'), {
-    date: '2026-12-08', time_label: '10:00〜11:45', last_name: '山田', first_name: '花子', email: 'mama@example.com', tel: '090', memo: 'ひみつ',
+  const b = {
+    menu_id: 'photo', date: '2026-12-08', time_label: '10:00〜11:45', start_min: 600, last_name: '山田', first_name: '花子', email: 'mama@example.com', tel: '090', memo: 'ひみつ',
     answers: JSON.stringify({ shoot: '前半（10:00〜10:20）' }),
-  });
-  assert.equal(r.to, 'mama@example.com');
-  assert.match(r.subject, /明日のご予約/);
-  assert.match(r.body, /山田 花子 さま/);
-  assert.match(r.body, /MamaLimaのリサです/);
-  assert.match(r.body, /奈良おもちゃ美術館/);
-  assert.match(r.body, /バスタオル/);
-  assert.match(r.body, /前半/);
-  assert.doesNotMatch(r.body, /090|ひみつ/);
+  };
+  const body = render(remindBody, placeholderValues(b));
+  assert.match(body, /山田 花子 さま/);
+  assert.match(body, /MamaLimaのリサです/);
+  assert.match(body, /奈良おもちゃ美術館/);
+  assert.match(body, /バスタオル/);
+  assert.match(body, /前半/);
+  assert.doesNotMatch(body, /090|ひみつ|\{/);
 });
 
-test('前日リマインド：翌日の確定済みの予約だけに1回ずつ送る', async () => {
+test('前日リマインド：翌日の確定済みの予約だけに1回ずつ、前日18時に送る', async () => {
   const DB = makeD1();
+  DB.raw.exec("INSERT INTO settings (key, value) VALUES ('gas_version', '2')");
   addBooking(DB, { date: '2026-12-08' });
   addBooking(DB, { date: '2026-12-08', status: 'cancelled', start: 780, end: 870, label: '13:00〜14:30' });
   addBooking(DB, { date: '2026-12-09' });
   const { fetcher, calls } = fakeGas(2);
-  assert.equal(tomorrowJst(NOW), '2026-12-08');
-  const r = await sendReminders(envWith(DB), fetcher, NOW);
+  const before = new Date(NOW.getTime() - 3 * 3600000);
+  await scheduleAll(DB, before);
+  // 18時より前は送らない
+  assert.equal((await processDue(envWith(DB), fetcher, new Date(NOW.getTime() - 60000))).sent, 0);
+  const r = await processDue(envWith(DB), fetcher, NOW);
   assert.equal(r.sent, 1);
   assert.equal(calls.length, 1);
   assert.equal(calls[0].action, 'remind');
   assert.equal(calls[0].to, 'mama@example.com');
-  // もう一度動いても、二重には送らない
-  const again = await sendReminders(envWith(DB), fetcher, NOW);
-  assert.equal(again.sent, 0);
+  assert.match(calls[0].subject, /明日のご予約/);
+  // もう一度動いても、作り直しても、二重には送らない
+  await scheduleAll(DB, NOW);
+  assert.equal((await processDue(envWith(DB), fetcher, NOW)).sent, 0);
   assert.equal(calls.length, 1);
+  assert.ok(DB.raw.prepare("SELECT reminded_at FROM bookings WHERE date = '2026-12-08' AND status = 'confirmed'").get().reminded_at);
 });
 
-test('前日リマインド：Apps Script が古いままなら送らない（講師に誤って届かないように）', async () => {
+test('前日リマインド：Apps Script が確認できていなければ送らず、あとで送り直す', async () => {
   const DB = makeD1();
   addBooking(DB, { date: '2026-12-08' });
   const { fetcher, calls } = fakeGas(1);
-  const r = await sendReminders(envWith(DB), fetcher, NOW);
-  assert.equal(r.skipped, true);
+  await scheduleAll(DB, new Date(NOW.getTime() - 3600000));
+  const r = await processDue(envWith(DB), fetcher, NOW);
+  assert.equal(r.sent, 0);
   assert.equal(calls.length, 0);
+  const d = DB.raw.prepare('SELECT status, attempts, error FROM deliveries').get();
+  assert.deepEqual({ ...d }, { status: 'scheduled', attempts: 1, error: 'gas' });
 });
 
-test('18時の定期実行でリマインドが送られる', async () => {
+test('1時間ごとの定期実行で、時間になったお知らせが送られる', async () => {
   const DB = makeD1();
-  const d = tomorrowJst();
-  addBooking(DB, { date: d });
+  DB.raw.exec("INSERT INTO settings (key, value) VALUES ('gas_version', '2')");
+  addBooking(DB, { date: '2026-12-08' });
+  await scheduleAll(DB, new Date(NOW.getTime() - 3600000));
+  DB.raw.exec("UPDATE deliveries SET send_at = '2000-01-01T00:00:00.000Z'");
   const { fetcher, calls } = fakeGas(2);
-  await worker.scheduled({ cron: REMIND_CRON }, envWith(DB), {}, fetcher);
+  await worker.scheduled({ cron: '0 * * * *' }, envWith(DB), {}, fetcher);
   assert.equal(calls.filter((c) => c.action === 'remind').length, 1);
 });
 

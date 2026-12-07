@@ -69,10 +69,10 @@ test('管理画面からテスト送信できる', async () => {
     new Request(`${ORIGIN}/admin/proline/test`, { method: 'POST', body: new URLSearchParams({ uid: 'ktbdzw' }), headers: { Origin: ORIGIN, Cookie: cookie } }),
     env, {}, fetcher,
   );
-  assert.equal(res.headers.get('Location'), '/admin?done=pl_ok');
+  assert.equal(res.headers.get('Location'), '/admin/integrations?done=pl_ok');
   assert.match(calls[0].body['form7-1'], /テスト/);
-  const page = await (await worker.fetch(new Request(`${ORIGIN}/admin`, { headers: { Cookie: cookie } }), env, {}, fetcher)).text();
-  assert.match(page, /お客さま用LINE（プロライン経由）：<strong>設定済み/);
+  const page = await (await worker.fetch(new Request(`${ORIGIN}/admin/integrations`, { headers: { Cookie: cookie } }), env, {}, fetcher)).text();
+  assert.match(page, /プロライン（お客さまへのLINE）<\/span><span class="tag">連携中/);
   assert.match(page, /成功（テスト）/);
   assert.doesNotMatch(page, /TESTFORM1/); // フォームのURLは画面に出さない
 });

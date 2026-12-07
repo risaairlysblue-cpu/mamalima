@@ -1,7 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { REMIND_CRON } from '../src/index.js';
-import { amountFor, dueDate, paymentGuideMail, nudgeMail, sendNudges, setPaid } from '../src/payment.js';
+import worker from '../src/index.js';
+import { amountFor, dueDate, setPaid } from '../src/payment.js';
+import { processDue, scheduleAll } from '../src/deliveries.js';
+import { render, placeholderValues, DEFAULT_TEMPLATES } from '../src/templates.js';
 import { menuById } from '../src/menus.js';
 import { makeSession, COOKIE } from '../src/auth.js';
 import { makeD1 } from './d1.js';
@@ -106,26 +108,42 @@ test('無料相談には振込のメールは送らない', async () => {
   assert.equal(t.calls.filter((c) => c.action === 'remind').length, 0);
 });
 
+const tpl = (key) => DEFAULT_TEMPLATES.find((t) => t.key === key);
+const nudgeOn = (t) => t.DB.raw.exec("UPDATE templates SET enabled = 1 WHERE key = 'pay_nudge'");
+
 test('入金のお願い文：やさしい文面で、行き違いへの配慮がある', () => {
-  const r = { date: '2099-01-05', time_label: '10:00〜11:30', last_name: '山田', first_name: '花子', email: 'm@example.com', answers: '{}', amount: 3000, pay_due: '2099-01-04' };
-  const m = nudgeMail(menuById('massage'), r, BANK);
-  assert.match(m.body, /行き違い/);
-  assert.match(m.body, /3,000円/);
-  const g = paymentGuideMail(menuById('massage'), r, BANK);
-  assert.match(g.subject, /お振込みのご案内/);
+  const r = { menu_id: 'massage', date: '2099-01-05', time_label: '10:00〜11:30', last_name: '山田', first_name: '花子', answers: '{}', amount: 3000, pay_due: '2099-01-04' };
+  const v = placeholderValues(r, { bank: BANK });
+  const body = render(tpl('pay_nudge').body, v);
+  assert.match(body, /行き違い/);
+  assert.match(body, /3,000円/);
+  assert.match(body, /このメールへの返信か、LINE/);
+  assert.match(tpl('pay_guide').subject, /お振込みのご案内/);
+  // LINEで送るときは「このLINE」
+  assert.match(render(tpl('pay_nudge').body, placeholderValues(r, { bank: BANK, channel: 'line' })), /このLINEでご連絡/);
 });
 
-test('自動の入金のお願い：オンのときだけ、期限が明日の未入金の方へ1回だけ', async () => {
+// 期限の前日18時（日本時間）
+const nudgeTime = (r) => new Date(Date.parse(`${r.pay_due}T09:00:00Z`) - 86400000);
+
+test('自動の入金のお願い：オンのときだけ、期限の前日18時に未入金の方へ1回だけ', async () => {
   const t = setup();
   await book(t, 'personal');
   const r = row(t);
-  const now = new Date(Date.parse(`${r.pay_due}T09:00:00Z`) - 86400000); // 期限の前日18時
+  const now = nudgeTime(r);
   t.DB.raw.prepare('UPDATE bookings SET created_at = ? WHERE id = ?').run(new Date(now.getTime() - 3 * 86400000).toISOString(), r.id);
+  const nudges = () => t.calls.filter((c) => c.action === 'remind' && /お振込みについて/.test(c.subject)).length;
 
-  assert.equal((await sendNudges(t.env, t.fetcher, now)).skipped, true); // オフ
-  t.DB.raw.exec("INSERT INTO settings (key, value) VALUES ('nudge_auto', '1')");
-  assert.equal((await sendNudges(t.env, t.fetcher, now)).sent, 1);
-  assert.equal((await sendNudges(t.env, t.fetcher, now)).sent, 0); // 2回目は送らない
+  await scheduleAll(t.DB, new Date(now.getTime() - 3600000));
+  await processDue(t.env, t.fetcher, now);
+  assert.equal(nudges(), 0); // オフ（最初はオフ）
+  nudgeOn(t);
+  await scheduleAll(t.DB, new Date(now.getTime() - 3600000));
+  await processDue(t.env, t.fetcher, now);
+  assert.equal(nudges(), 1);
+  await scheduleAll(t.DB, now);
+  await processDue(t.env, t.fetcher, now);
+  assert.equal(nudges(), 1); // 2回目は送らない
   assert.ok(row(t).nudged_at);
 });
 
@@ -133,39 +151,45 @@ test('入金済みの方には、自動の入金のお願いは送らない', as
   const t = setup();
   await book(t, 'personal');
   const r = row(t);
-  const now = new Date(Date.parse(`${r.pay_due}T09:00:00Z`) - 86400000);
+  const now = nudgeTime(r);
   t.DB.raw.prepare('UPDATE bookings SET created_at = ? WHERE id = ?').run(new Date(now.getTime() - 3 * 86400000).toISOString(), r.id);
-  t.DB.raw.exec("INSERT INTO settings (key, value) VALUES ('nudge_auto', '1')");
+  nudgeOn(t);
+  await scheduleAll(t.DB, new Date(now.getTime() - 3600000));
   assert.equal(await setPaid(t.DB, r.id, true), true);
-  assert.equal((await sendNudges(t.env, t.fetcher, now)).sent, 0);
+  await processDue(t.env, t.fetcher, now);
+  assert.equal(t.calls.filter((c) => /お振込みについて/.test(c.subject || '')).length, 0);
+  assert.equal(t.DB.raw.prepare("SELECT d.status FROM deliveries d JOIN templates t ON t.id = d.template_id WHERE t.key = 'pay_nudge'").get().status, 'skipped');
 });
 
-test('管理画面：振込先の保存、入金済み、入金のお願い', async () => {
+test('振込先が未登録で送れなかったご案内は、登録後に管理画面から送り直せる', async () => {
   const t = setup({ bank: '' });
   await book(t, 'personal');
   const id = row(t).id;
+  const failed = t.DB.raw.prepare("SELECT d.id, d.status, d.error FROM deliveries d JOIN templates t ON t.id = d.template_id WHERE t.key = 'pay_guide'").get();
+  assert.equal(failed.status, 'failed');
+  assert.equal(failed.error, 'nobank');
   let res = await admin(t, '/admin/bank', { bank: BANK });
-  assert.equal(res.headers.get('Location'), '/admin?done=banksaved');
-  res = await admin(t, '/admin/payguide', { id: String(id) });
-  assert.equal(res.headers.get('Location'), '/admin?done=guidesent');
-  res = await admin(t, '/admin/nudge', { id: String(id) });
-  assert.equal(res.headers.get('Location'), '/admin?done=nudgesent');
+  assert.equal(res.headers.get('Location'), '/admin/settings?done=banksaved');
+  res = await admin(t, '/admin/deliveries/send', { id: String(failed.id) });
+  assert.equal(res.headers.get('Location'), '/admin/deliveries?done=tsent');
+  assert.ok(row(t).pay_mail_at);
+  assert.equal(row(t).id, id);
+});
+
+test('管理画面：入金済み、入金のお願い、振込のご案内の再送', async () => {
+  const t = setup();
+  await book(t, 'personal');
+  const id = row(t).id;
+  let res = await admin(t, '/admin/send-template', { id: String(id), key: 'pay_guide' });
+  assert.equal(res.headers.get('Location'), '/admin?done=tsent');
+  res = await admin(t, '/admin/send-template', { id: String(id), key: 'pay_nudge' });
+  assert.equal(res.headers.get('Location'), '/admin?done=tsent'); // テンプレートがオフでも、手動なら送れる
+  assert.equal(t.calls.filter((c) => c.action === 'remind').length, 3);
   const page = await (await admin(t, '/admin')).text();
   assert.match(page, /未入金/);
   assert.match(page, /入金済みにする/);
+  assert.match(page, /振込のご案内：送信済み（メール）/);
   res = await admin(t, '/admin/paid', { id: String(id), value: 'on' });
   assert.equal(res.headers.get('Location'), '/admin?done=paid');
   assert.match(await (await admin(t, '/admin')).text(), /入金済み<\/strong>/);
-});
-
-test('18時の定期実行で、入金のお願いも送られる', async () => {
-  const t = setup();
-  t.DB.raw.exec("INSERT INTO settings (key, value) VALUES ('nudge_auto', '1')");
-  await book(t, 'personal');
-  const r = row(t);
-  const tomorrow = new Date(Date.now() + 86400000 + 9 * 3600000).toISOString().slice(0, 10);
-  t.DB.raw.prepare('UPDATE bookings SET pay_due = ?, created_at = ? WHERE id = ?').run(tomorrow, new Date(Date.now() - 3 * 86400000).toISOString(), r.id);
-  const before = t.calls.length;
-  await worker.scheduled({ cron: REMIND_CRON }, t.env, {}, t.fetcher);
-  assert.ok(t.calls.slice(before).some((c) => c.action === 'remind' && /お振込みについて/.test(c.subject)));
 });
