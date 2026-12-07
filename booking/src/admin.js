@@ -16,6 +16,7 @@ import {
   svcEnabled, lineMonthlyCap, lineSentThisMonth, listTemplates, getTemplate, ensureTemplates,
   rescheduleTemplate, scheduleBooking, sendNow, sendTemplateFor, stopDelivery, listDeliveries,
 } from './deliveries.js';
+import { KINDS, ghReady, ghBranch, fetchPublished, workingCopy, getDraft, saveDraft, discardDraft, diffEvents, bookingConflicts, publish, readEventForm, insertSorted } from './schedule.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -52,6 +53,7 @@ const btnForm = (action, label, { confirm = '', hidden = {}, cls = 'small-btn' }
 
 const NAV = [
   ['/admin', '予約一覧'],
+  ['/admin/schedule', '日程'],
   ['/admin/deliveries', '配信予約'],
   ['/admin/templates', 'テンプレート'],
   ['/admin/integrations', '外部連携'],
@@ -519,6 +521,14 @@ async function integrationsPage(env, flash) {
     `<div class="row" style="margin-top:10px;justify-content:flex-end">${toggle('calendar', calOn, 'カレンダー登録')}</div>`,
   );
 
+  const gh = card(
+    'GitHub（ホームページの日程）',
+    ghReady(env) ? '連携中' : '未設定',
+    ghReady(env)
+      ? `管理画面の「日程」で「ホームページに公開」を押すと、ホームページの日程ファイルを書きかえます（ブランチ：${esc(await ghBranch(db))}）。`
+      : '管理画面の「日程」から、ホームページの日程を公開するための設定です。GitHub の鍵（GITHUB_TOKEN）を Cloudflare に登録すると使えます。それまでは、日程の確認と下書きの編集だけができます。',
+  );
+
   const unused = [
     ['LIFF', '未使用', 'LINEの中で予約ページを開く仕組みです。いまはプロラインの「?pl=[[uid]]」付きリンクで、LINEとご予約をつないでいます。'],
     ['Googleスプレッドシート', '未使用', '予約データは Cloudflare D1 に保存しています。'],
@@ -532,6 +542,7 @@ async function integrationsPage(env, flash) {
     teacherLine +
     gmail +
     calendar +
+    gh +
     `<h2>使っていない連携</h2>${unused}`;
   return shell('/admin/integrations', '外部連携', inner, flash);
 }
@@ -555,6 +566,263 @@ async function settingsPage(env, flash) {
   return shell('/admin/settings', '基本設定', inner, flash);
 }
 
+// ---- 日程 ----
+
+const GH_REASON = {
+  config: 'GitHub の鍵（GITHUB_TOKEN）がまだ登録されていません。',
+  auth: 'GitHub の鍵が使えませんでした（期限切れか、権限が足りないようです）。',
+  notfound: 'ホームページの日程ファイルが見つかりませんでした。',
+  conflict: '編集を始めたあとで、ホームページの日程が別の方法で変わっています。「下書きを取り消す」を押してから、もう一度編集してください。',
+  network: 'GitHub から返事がありませんでした。しばらくしてから、もう一度お試しください。',
+  http: 'GitHub でエラーが起きました。しばらくしてから、もう一度お試しください。',
+  format: 'ホームページの日程ファイルの形式が読めませんでした。',
+};
+
+const evTimes = (e) =>
+  Array.isArray(e.sessions) && e.sessions.length ? e.sessions.map((s) => `${s.time}${s.full ? '（満席）' : ''}`).join('・') : e.time || '';
+const evLine = (e) => `${jpDate(e.date)} ${(KINDS[e.kind] || { label: e.kind }).label}「${e.title || ''}」 ${evTimes(e)}`;
+const monthOf = (d) => String(d || '').slice(0, 7);
+const addMonth = (ym, n) => {
+  const [y, m] = ym.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 1 + n, 1));
+  return d.toISOString().slice(0, 7);
+};
+
+async function bookingCounts(db, month) {
+  const { results } = await db
+    .prepare("SELECT date, menu_id, COUNT(*) AS n FROM bookings WHERE status = 'confirmed' AND date >= ?1 AND date <= ?2 GROUP BY date, menu_id")
+    .bind(`${month}-01`, `${month}-31`)
+    .all();
+  return results;
+}
+
+async function schedulePage(env, fetcher, monthParam, flash) {
+  const db = env.DB;
+  const wc = await workingCopy(env, fetcher);
+  if (!wc.events) {
+    return shell('/admin/schedule', '日程', `<p class="error">日程を読み込めませんでした。${esc(GH_REASON[wc.reason] || '')}</p>`, flash);
+  }
+  const month = /^\d{4}-\d{2}$/.test(monthParam || '') ? monthParam : monthOf(todayJst());
+  const counts = await bookingCounts(db, month);
+  const rows = wc.events
+    .map((e, i) => ({ e, i }))
+    .filter(({ e }) => monthOf(e.date) === month)
+    .sort((a, b) => a.e.date.localeCompare(b.e.date));
+  const past = (e) => e.date <= todayJst();
+  const list = rows.length
+    ? rows
+        .map(({ e, i }) => {
+          const k = KINDS[e.kind] || { label: e.kind };
+          const ms = menus.filter((m) => m.calendar && m.calendar(e)).map((m) => m.id);
+          const n = counts.filter((c) => c.date === e.date && ms.includes(c.menu_id)).reduce((s, c) => s + c.n, 0);
+          const ref = { i, d: e.date };
+          const sessions =
+            Array.isArray(e.sessions) && e.sessions.length
+              ? e.sessions
+                  .map(
+                    (s, si) =>
+                      `<div class="row" style="justify-content:flex-start;gap:8px;margin:4px 0"><span>${esc(s.time)}</span>${s.full ? '<span class="tag">満席</span>' : ''}` +
+                      (past(e) ? '' : btnForm('/admin/schedule/full', s.full ? '満席を外す' : '満席にする', { hidden: { ...ref, s: si } })) +
+                      `</div>`,
+                  )
+                  .join('')
+              : `<div>${esc(e.time || '')}${typeof e.remaining === 'number' ? `　<span class="small">残り${esc(e.remaining)}${typeof e.capacity === 'number' ? `／定員${esc(e.capacity)}` : ''}</span>` : ''}</div>`;
+          return (
+            `<div class="card${past(e) ? ' cancelled' : ''}"><div class="head"><span>${esc(jpDate(e.date))}　${esc(e.title || '')}</span><span class="tag">${esc(k.label)}</span></div>` +
+            sessions +
+            `<p class="small muted" style="margin:6px 0 0">${[typeof e.price === 'number' ? `${e.price.toLocaleString('ja-JP')}円` : '', e.place || '', n ? `予約システムのご予約 ${n}件` : ''].filter(Boolean).map(esc).join('　')}</p>` +
+            `<p class="center" style="margin:8px 0 0"><a href="/admin/schedule/edit?i=${i}&d=${esc(e.date)}">編集</a>　<a href="/admin/schedule/new?from=${i}&d=${esc(e.date)}">この予定を複製</a></p></div>`
+          );
+        })
+        .join('')
+    : '<p class="center" style="margin:24px 0">この月の予定はありません。</p>';
+  let draftBox = '';
+  if (wc.draft) {
+    const pub = await fetchPublished(env, fetcher);
+    const changes = pub.events ? diffEvents(pub.events, wc.events).length : null;
+    draftBox =
+      `<div class="card" style="border-color:var(--accent)"><p style="margin:0"><strong>まだ公開していない変更があります${changes !== null ? `（${changes}件）` : ''}</strong></p>` +
+      `<p class="small" style="margin:4px 0 0">ホームページと予約ページには、「ホームページに公開」を押すまで反映されません。</p>` +
+      `<div class="row" style="justify-content:flex-end;gap:8px;margin-top:8px"><a class="small-btn" style="text-decoration:none" href="/admin/schedule/publish">変更を確認して公開する</a>` +
+      btnForm('/admin/schedule/discard', '下書きを取り消す', { confirm: 'まだ公開していない変更を、すべて取り消しますか？' }) +
+      `</div></div>`;
+  }
+  const add = Object.entries(KINDS)
+    .map(([k, d]) => `<a href="/admin/schedule/new?kind=${k}">${esc(d.label)}</a>`)
+    .join('');
+  const inner =
+    `<p class="lead">ホームページのカレンダーと、予約ページの日程です。</p>` +
+    draftBox +
+    `<div class="row" style="margin:14px 0"><a href="/admin/schedule?month=${addMonth(month, -1)}">← 前の月</a><strong>${Number(month.slice(0, 4))}年${Number(month.slice(5))}月</strong><a href="/admin/schedule?month=${addMonth(month, 1)}">次の月 →</a></div>` +
+    list +
+    `<h2>予定を追加</h2><nav class="nav">${add}</nav>`;
+  return shell('/admin/schedule', '日程', inner, flash);
+}
+
+function eventForm(e, { i = '', d = '', error = '', isNew = false } = {}) {
+  const times = Array.isArray(e.sessions) && e.sessions.length ? e.sessions.map((s) => `${s.time}${s.full ? ' 満席' : ''}`).join('\n') : e.time || '';
+  const val = (k) => (e[k] === undefined || e[k] === null ? '' : esc(e[k]));
+  const kindSel = `<select id="kind" name="kind">${Object.entries(KINDS)
+    .map(([k, x]) => `<option value="${k}"${e.kind === k ? ' selected' : ''}>${esc(x.label)}</option>`)
+    .join('')}</select>`;
+  return (
+    (error ? `<p class="error" role="alert">${esc(error)}</p>` : '') +
+    `<form method="post" action="/admin/schedule/save" class="box">` +
+    `<input type="hidden" name="i" value="${esc(i)}"><input type="hidden" name="d" value="${esc(d)}">` +
+    `<label for="date">日付</label><input id="date" name="date" type="date" required value="${val('date')}">` +
+    `<label for="kind">種類</label>${kindSel}` +
+    `<label for="title">タイトル（ホームページに表示）</label><input id="title" name="title" maxlength="60" required value="${val('title')}">` +
+    `<label for="times">時間（1行に1つ。例：AM 10:00〜11:30）</label>` +
+    `<textarea id="times" name="times" rows="3" maxlength="200">${esc(times)}</textarea>` +
+    `<p class="small" style="margin:4px 0 0">個別レッスンは、枠ごとに1行ずつ書きます。満席の枠は、行の最後に「満席」と書きます（例：PM 13:00〜14:30 満席）。ほかの種類は1行目だけを使います。</p>` +
+    `<label for="price">料金（円・数字だけ。空なら表示しません）</label><input id="price" name="price" inputmode="numeric" value="${val('price')}">` +
+    `<label for="place">場所</label><input id="place" name="place" maxlength="200" value="${val('place')}">` +
+    `<label for="capacity">定員（空なら表示しません）</label><input id="capacity" name="capacity" inputmode="numeric" value="${val('capacity')}">` +
+    `<label for="remaining">残り枠（0で満席。グループは、ここから予約システムのご予約数を引いて表示します）</label><input id="remaining" name="remaining" inputmode="numeric" value="${val('remaining')}">` +
+    `<label for="note">メモ（ホームページに表示）</label><input id="note" name="note" maxlength="200" value="${val('note')}">` +
+    `<details style="margin-top:12px"><summary>申し込み先のリンク（ふだんは変えなくて大丈夫です）</summary>` +
+    `<label for="applyUrl">申し込み先（ホームページ内のページ、または https:// から始まるURL）</label><input id="applyUrl" name="applyUrl" maxlength="200" value="${val('applyUrl')}">` +
+    `<label for="applyLabel">申し込みボタンの文字</label><input id="applyLabel" name="applyLabel" maxlength="60" value="${val('applyLabel')}">` +
+    `<label for="lineUrl">LINEのURL</label><input id="lineUrl" name="lineUrl" maxlength="200" value="${val('lineUrl')}"></details>` +
+    `<button class="btn">${isNew ? '下書きに追加する' : '下書きに保存する'}</button>` +
+    `<p class="small center" style="margin:8px 0 0">保存しても、「ホームページに公開」を押すまでホームページには出ません。</p></form>`
+  );
+}
+
+async function eventEditPage(env, fetcher, url, flash, { draft = null, error = '' } = {}) {
+  const wc = await workingCopy(env, fetcher);
+  if (!wc.events) return go('/admin/schedule', 'sch_load');
+  const q = (k) => url.searchParams.get(k) || '';
+  const isNew = url.pathname.endsWith('/new');
+  let e;
+  let i = '';
+  let d = '';
+  if (draft) {
+    e = draft.event;
+    i = draft.i;
+    d = draft.d;
+  } else if (isNew) {
+    const from = q('from') !== '' ? wc.events[Number(q('from'))] : null;
+    if (from && from.date === q('d')) {
+      const { date, ...rest } = JSON.parse(JSON.stringify(from));
+      e = { ...rest, date: '' };
+      if (Array.isArray(e.sessions)) e.sessions = e.sessions.map((s) => ({ time: s.time }));
+      if (typeof e.capacity === 'number') e.remaining = e.capacity;
+    } else {
+      const kind = KINDS[q('kind')] ? q('kind') : 'private';
+      e = { date: '', kind, ...JSON.parse(JSON.stringify(KINDS[kind].defaults)) };
+    }
+  } else {
+    i = Number(q('i'));
+    e = wc.events[i];
+    d = q('d');
+    if (!e || e.date !== d) return go('/admin/schedule', 'sch_moved');
+  }
+  const del =
+    !isNew && i !== ''
+      ? `<h2>削除</h2><p class="center">${btnForm('/admin/schedule/delete', 'この予定を削除する', { hidden: { i, d }, confirm: `${jpDate(e.date)}「${e.title}」を下書きから削除しますか？\n公開するまで、ホームページには残っています。` })}</p>`
+      : '';
+  const back = `<p class="center"><a href="/admin/schedule?month=${monthOf(e.date || d) || ''}">← 日程の一覧へ</a></p>`;
+  return shell('/admin/schedule', isNew ? '予定を追加' : '予定を編集', back + eventForm(e, { i, d, error, isNew }) + del, flash);
+}
+
+async function publishPage(env, fetcher, flash) {
+  const draft = await getDraft(env.DB);
+  if (!draft) return go('/admin/schedule', 'sch_nodraft');
+  const pub = await fetchPublished(env, fetcher);
+  if (!pub.events) return shell('/admin/schedule', '公開の確認', `<p class="error">${esc(GH_REASON[pub.reason] || '日程を読み込めませんでした。')}</p>`, flash);
+  const changes = diffEvents(pub.events, draft.events);
+  const label = { add: '追加', change: '変更', remove: '削除' };
+  const items = changes.length
+    ? `<ul style="padding-left:18px">${changes
+        .map(
+          (c) =>
+            `<li style="margin:6px 0"><span class="tag">${label[c.type]}</span> ${esc(evLine(c.after || c.before))}` +
+            (c.type === 'change' ? `<br><span class="small muted">変更前：${esc(evLine(c.before))}</span>` : '') +
+            `</li>`,
+        )
+        .join('')}</ul>`
+    : '<p class="center">公開中の日程と同じです（変更はありません）。</p>';
+  const stale = draft.baseSha && pub.sha && draft.baseSha !== pub.sha;
+  const ready = ghReady(env);
+  const inner =
+    `<p class="lead">次の内容で、ホームページのカレンダーと予約ページを更新します。</p>` +
+    `<div class="card">${items}</div>` +
+    (stale ? `<p class="error">${esc(GH_REASON.conflict)}</p>` : '') +
+    (!ready ? `<p class="notice">${esc(GH_REASON.config)}「外部連携」のページをご覧ください。</p>` : '') +
+    (changes.length && ready && !stale
+      ? `<p class="center">${btnForm('/admin/schedule/publish', 'ホームページに公開する', { cls: 'btn', confirm: 'この内容でホームページの日程を更新しますか？\nすぐにお客さまから見えるようになります。' })}</p>` +
+        `<p class="small center">公開のたびに前の状態が GitHub に残るので、元に戻すこともできます。</p>`
+      : '') +
+    `<p class="center"><a href="/admin/schedule">← 日程の一覧へ戻る</a></p>`;
+  return shell('/admin/schedule', '公開の確認', inner, flash);
+}
+
+// 予約がある予定を変えようとしたときのメッセージ
+const bookedText = (list) =>
+  `この日には、予約システムからのご予約が${list.length}件入っています（${[...new Set(list.map((b) => b.time_label))].join('、')}）。` +
+  'ご予約の時間が使えなくなる変更はできません。先にお客さまと日程をご相談いただき、管理画面の予約一覧でキャンセルしてから変更してください。';
+
+async function handleSchedulePost(env, fetcher, path, form) {
+  const db = env.DB;
+  if (path === '/admin/schedule/discard') {
+    await discardDraft(db);
+    return go('/admin/schedule', 'sch_discarded');
+  }
+  if (path === '/admin/schedule/publish') {
+    const draft = await getDraft(db);
+    if (!draft) return go('/admin/schedule', 'sch_nodraft');
+    const pub = await fetchPublished(env, fetcher);
+    if (!pub.events) return go('/admin/schedule/publish', `sch_gh_${pub.reason}`);
+    // 公開の直前にも、予約との食い違いがないか確かめる（編集のあとに予約が入ることがあるため）
+    for (const c of diffEvents(pub.events, draft.events)) {
+      if (c.type === 'add') continue;
+      if ((await bookingConflicts(db, c.before, c.after || null)).length) return go('/admin/schedule/publish', 'sch_booked_publish');
+    }
+    const r = await publish(env, fetcher, draft.events, draft.baseSha || pub.sha);
+    if (!r.ok) return go('/admin/schedule/publish', `sch_gh_${r.reason}`);
+    await discardDraft(db);
+    await setSetting(db, 'schedule_published_at', new Date().toISOString());
+    return go('/admin/schedule', 'sch_published');
+  }
+  const wc = await workingCopy(env, fetcher);
+  if (!wc.events) return go('/admin/schedule', 'sch_load');
+  const i = String(form.get('i') ?? '') === '' ? null : Number(form.get('i'));
+  const d = String(form.get('d') || '');
+  const cur = i !== null ? wc.events[i] : null;
+  if (i !== null && (!cur || cur.date !== d)) return go('/admin/schedule', 'sch_moved');
+
+  if (path === '/admin/schedule/full') {
+    const si = Number(form.get('s'));
+    if (!cur || !Array.isArray(cur.sessions) || !cur.sessions[si]) return go('/admin/schedule', 'sch_moved');
+    const events = wc.events.map((e, n) => (n === i ? { ...e, sessions: e.sessions.map((s, k) => (k === si ? (s.full ? { time: s.time } : { ...s, full: true }) : s)) } : e));
+    await saveDraft(db, events, wc.baseSha);
+    return go(`/admin/schedule?month=${monthOf(cur.date)}`, 'sch_saved');
+  }
+  if (path === '/admin/schedule/delete') {
+    if (!cur) return go('/admin/schedule', 'sch_moved');
+    if ((await bookingConflicts(db, cur, null)).length) return go(`/admin/schedule/edit?i=${i}&d=${cur.date}`, 'sch_booked');
+    await saveDraft(db, wc.events.filter((_, n) => n !== i), wc.baseSha);
+    return go(`/admin/schedule?month=${monthOf(cur.date)}`, 'sch_deleted');
+  }
+  if (path === '/admin/schedule/save') {
+    const { event, errors } = readEventForm(form, cur || {});
+    const again = (error) =>
+      eventEditPage(env, fetcher, new URL(`https://x/admin/schedule/${cur ? 'edit' : 'new'}`), '', { draft: { event, i: i ?? '', d }, error });
+    if (errors.length) return again(`入力内容をご確認ください：${errors.join('、')}`);
+    if (cur) {
+      const conflicts = await bookingConflicts(db, cur, event);
+      if (conflicts.length) return again(bookedText(conflicts));
+    }
+    let events = wc.events.filter((_, n) => n !== i);
+    if (cur && cur.date === event.date) events = wc.events.map((e, n) => (n === i ? event : e));
+    else events = insertSorted(events, event);
+    await saveDraft(db, events, wc.baseSha);
+    return go(`/admin/schedule?month=${monthOf(event.date)}`, 'sch_saved');
+  }
+  return redirect('/admin/schedule');
+}
+
 // ---- お知らせ ----
 
 const MAILFAIL = {
@@ -568,6 +836,16 @@ const MAILFAIL = {
 };
 
 const FLASH = {
+  sch_saved: '下書きに保存しました。「変更を確認して公開する」を押すまで、ホームページには出ません。',
+  sch_deleted: '下書きから削除しました。公開するまで、ホームページには残っています。',
+  sch_discarded: 'まだ公開していない変更を取り消しました。',
+  sch_published: 'ホームページに公開しました。ホームページと予約ページに反映されるまで、数分かかることがあります。',
+  sch_nodraft: '公開していない変更はありません。',
+  sch_moved: 'その予定が見つかりませんでした。一覧を開き直してから、もう一度お試しください。',
+  sch_load: '日程を読み込めませんでした。しばらくしてから、もう一度お試しください。',
+  sch_booked: 'この予定には予約システムからのご予約が入っているため、削除できません。先にお客さまと日程をご相談いただき、予約一覧でキャンセルしてから削除してください。',
+  sch_booked_publish: '下書きの変更のあとに、変更する予定へご予約が入りました。下書きを取り消して、もう一度編集してください。',
+  ...Object.fromEntries(Object.entries(GH_REASON).map(([k, v]) => [`sch_gh_${k}`, v])),
   pl_ok: 'プロライン経由でテストメッセージを送りました。LINEに届いたか確認してください。',
   pl_fail: 'テストメッセージを送れませんでした。「最近の送信」に理由が出ています。',
   pl_uid: 'ユーザーIDの形式が違います（英数字のみ）。',
@@ -622,6 +900,9 @@ export async function handleAdmin(request, env, path, fetcher) {
     if (tm) return templateEditPage(env, tm[1], flash);
     if (path === '/admin/integrations') return integrationsPage(env, flash);
     if (path === '/admin/settings') return settingsPage(env, flash);
+    if (path === '/admin/schedule') return schedulePage(env, fetcher, url.searchParams.get('month'), flash);
+    if (path === '/admin/schedule/edit' || path === '/admin/schedule/new') return eventEditPage(env, fetcher, url, flash);
+    if (path === '/admin/schedule/publish') return publishPage(env, fetcher, flash);
     return redirect('/admin');
   }
   if (request.method !== 'POST') return new Response('Method Not Allowed', { status: 405 });
@@ -778,6 +1059,9 @@ export async function handleAdmin(request, env, path, fetcher) {
     await setSetting(db, 'proline_field', field);
     return go('/admin/integrations', 'pl_field');
   }
+
+  // 日程
+  if (path.startsWith('/admin/schedule/')) return handleSchedulePost(env, fetcher, path, form);
 
   // 基本設定
   if (path === '/admin/bank') {
