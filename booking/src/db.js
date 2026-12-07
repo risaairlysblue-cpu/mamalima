@@ -29,7 +29,7 @@ export async function confirmedBookings(db, fromDate) {
 }
 
 const COLS =
-  'request_id, menu_id, date, time_label, start_min, end_min, resource, last_name, first_name, email, tel, child_name, child_age, memo, answers, first_time, created_at';
+  'request_id, menu_id, date, time_label, start_min, end_min, resource, last_name, first_name, email, tel, child_name, child_age, memo, answers, first_time, created_at, child_birth, manage_token';
 
 // 予約を保存する。空きがなければ保存せず false を返す。
 // 空きの確認と保存を1つの命令で行うので、同時に申し込みがあっても定員超過・時間の重なりは起きない。
@@ -38,7 +38,7 @@ export async function insertBooking(db, b, rule) {
   const values = [
     b.requestId, b.menuId, b.date, b.time, b.start, b.end, rule.type,
     b.lastName, b.firstName, b.email, b.tel, b.childName, b.childAge, b.memo, JSON.stringify(b.answers || {}), b.firstTime,
-    b.createdAt,
+    b.createdAt, b.childBirth || null,
   ];
   const n = values.length;
   const params = values.map((_, i) => `?${i + 1}`).join(', ');
@@ -51,10 +51,36 @@ export async function insertBooking(db, b, rule) {
     cond = `(SELECT COUNT(*) FROM bookings WHERE status = 'confirmed' AND menu_id = ?2 AND date = ?3) < ?${n + 1}`;
   }
   const res = await db
-    .prepare(`INSERT INTO bookings (${COLS}) SELECT ${params} WHERE ${notDup} AND ${cond}`)
+    .prepare(`INSERT INTO bookings (${COLS}) SELECT ${params}, lower(hex(randomblob(16))) WHERE ${notDup} AND ${cond}`)
     .bind(...values)
     .run();
   return (res.meta && res.meta.changes) === 1;
+}
+
+// お客さまが日時を変える。空きの確認と変更を1つの命令で行う（自分の予約は数えない）
+export async function changeBookingSlot(db, id, slot, rule, now) {
+  const values = [id, slot.date, slot.time, slot.start, slot.end, now];
+  let cond;
+  if (rule.type === 'teacher') {
+    cond = `NOT EXISTS (SELECT 1 FROM bookings WHERE status = 'confirmed' AND resource = 'teacher' AND id != ?1 AND date = ?2 AND start_min < ?5 AND end_min > ?4)`;
+  } else {
+    values.push(rule.cap);
+    cond = `(SELECT COUNT(*) FROM bookings o WHERE o.status = 'confirmed' AND o.id != ?1 AND o.menu_id = (SELECT menu_id FROM bookings WHERE id = ?1) AND o.date = ?2) < ?7`;
+  }
+  const res = await db
+    .prepare(`UPDATE bookings SET date = ?2, time_label = ?3, start_min = ?4, end_min = ?5, changed_at = ?6 WHERE id = ?1 AND status = 'confirmed' AND ${cond}`)
+    .bind(...values)
+    .run();
+  return (res.meta && res.meta.changes) === 1;
+}
+
+export const normEmail = (e) => String(e || '').trim().toLowerCase();
+
+// 予約を顧客に結びつける（顧客がいなければ作る）
+export async function attachCustomer(db, bookingId, email, now) {
+  const em = normEmail(email);
+  await db.prepare('INSERT OR IGNORE INTO customers (email, created_at) VALUES (?1, ?2)').bind(em, now).run();
+  await db.prepare('UPDATE bookings SET customer_id = (SELECT id FROM customers WHERE email = ?2) WHERE id = ?1').bind(bookingId, em).run();
 }
 
 export async function findByRequestId(db, requestId) {
@@ -103,6 +129,9 @@ export async function deleteExpired(db, today, nowMs = Date.now()) {
   // 消えた予約の配信予定と、1年以上使っていないLINEの紐付けも消す
   await db.prepare('DELETE FROM deliveries WHERE booking_id NOT IN (SELECT id FROM bookings)').run();
   await db.prepare('DELETE FROM line_links WHERE verified_at < ?1').bind(new Date(nowMs - 365 * 86400000).toISOString()).run();
+  // 予約がひとつも残っていない顧客（メモを含む）と、古いログイン用リンクも消す
+  await db.prepare('DELETE FROM customers WHERE id NOT IN (SELECT customer_id FROM bookings WHERE customer_id IS NOT NULL)').run();
+  await db.prepare('DELETE FROM my_logins WHERE expires_at < ?1').bind(nowMs - 86400000).run();
   return { cutoff, deleted: (res.meta && res.meta.changes) || 0 };
 }
 

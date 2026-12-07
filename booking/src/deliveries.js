@@ -40,7 +40,7 @@ export async function ensureTemplates(db, now = new Date()) {
   for (const t of DEFAULT_TEMPLATES) {
     if (have.has(t.key)) continue;
     // 入金のお願いは、今までの「自動送信オン／オフ」の設定を引き継ぐ
-    const enabled = t.key === 'pay_nudge' ? ((await getSetting(db, 'nudge_auto', '0')) === '1' ? 1 : 0) : 1;
+    const enabled = t.key === 'pay_nudge' ? ((await getSetting(db, 'nudge_auto', '0')) === '1' ? 1 : 0) : t.enabled === 0 ? 0 : 1;
     await db
       .prepare(
         'INSERT OR IGNORE INTO templates (key, name, enabled, channel, timing, offset, at_time, menus, cond, subject, body, updated_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10, ?11, ?12)',

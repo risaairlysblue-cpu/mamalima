@@ -14,22 +14,16 @@ import { startTransfer, getBankInfo } from './payment.js';
 import { scheduleBooking, scheduleAll, processDue, svcEnabled } from './deliveries.js';
 import { captureUid, readUid, linkOnBooking, sendLinkMessage, handleLinkPage } from './linelink.js';
 import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
+import { ageText, validBirth } from './age.js';
+import { handleMy } from './mypage.js';
+import { loadEvents } from './events.js';
+import { attachCustomer } from './db.js';
+
+const addYears = (iso, n) => `${Number(iso.slice(0, 4)) + n}${iso.slice(4)}`;
 
 export { esc, jpDate };
 
-// ホームページのカレンダーを読む（5分間キャッシュ）。読めなければ公開時点のコピーを使う。
-export async function loadEvents(fetcher = fetch) {
-  try {
-    const res = await fetcher(CALENDAR_URL, { cf: { cacheTtl: 300, cacheEverything: true }, signal: AbortSignal.timeout(4000) });
-    if (res.ok) {
-      const data = await res.json();
-      if (Array.isArray(data)) return { events: data, source: 'live' };
-    }
-  } catch (e) {
-    // 読めなかったときは下のコピーを使う
-  }
-  return { events: fallbackEvents, source: 'fallback' };
-}
+export { loadEvents };
 
 const CLOSED_NOTE = '<p class="notice">ただいま予約受付の準備中です。お申し込みは、もうしばらくお待ちください。</p>';
 
@@ -75,7 +69,7 @@ function formFields(m, v, accepting) {
     `<label for="em">メールアドレス</label><input id="em" name="email" type="email" maxlength="120" autocomplete="email" value="${field(v, 'email')}"${req}${dis}>` +
     `<label for="tel">電話番号</label><input id="tel" name="tel" type="tel" maxlength="20" autocomplete="tel" inputmode="tel" value="${field(v, 'tel')}"${req}${dis}>` +
     `<label for="kn">お子さまのお名前</label><input id="kn" name="childName" maxlength="30" value="${field(v, 'childName')}"${req}${dis}>` +
-    `<label for="age">お子さまの月齢</label><input id="age" name="childAge" maxlength="20" placeholder="例：7ヶ月" value="${field(v, 'childAge')}"${req}${dis}>` +
+    `<label for="birth">お子さまの生年月日</label><input id="birth" name="childBirth" type="date" min="${addYears(todayJst(), -12)}" max="${todayJst()}" value="${field(v, 'childBirth')}"${req}${dis}>` +
     `<label for="memo">いま気になっていること（任意）</label><textarea id="memo" name="memo" rows="4" maxlength="1000" placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"${dis}>${field(v, 'memo')}</textarea>` +
     extra +
     `<fieldset><legend>MamaLimaのご利用は初めてですか？</legend>${radio('firstTime', 'yes', 'はい、初めてです')}${radio('firstTime', 'no', 'いいえ、2回目以降です')}</fieldset>` +
@@ -111,7 +105,7 @@ function notFound() {
   return page('ページが見つかりません | MamaLima', '<h1>ページが見つかりませんでした</h1><p class="center"><a href="/">レッスン一覧へ戻る</a></p>', { status: 404 });
 }
 
-function donePage(m, b, { mailGuide = false, lineCode = null } = {}) {
+function donePage(m, b, { mailGuide = false, lineCode = null, manage = null } = {}) {
   const extra = Object.entries(b.answers || {})
     .map(([k, val]) => {
       const q = (m.extraQuestions || []).find((x) => x.id === k);
@@ -136,7 +130,10 @@ function donePage(m, b, { mailGuide = false, lineCode = null } = {}) {
         `<p class="center" style="font-size:2em;letter-spacing:.3em"><strong>${esc(lineCode)}</strong></p>` +
         `<p class="small">番号は、この画面を閉じると表示されません。メールでのお知らせは、これまでどおり届きます。</p></div>`
       : '') +
-    `<p>日程の変更やキャンセルは、<a href="${LINE_URL}" target="_blank" rel="noopener">公式LINE</a>からお気軽にご連絡ください。</p>` +
+    (manage
+      ? `<p>ご予約の確認や、日時の変更・キャンセル（レッスンの3日前まで）は、<a href="/my/b/${esc(manage)}">ご予約の確認ページ</a>からできます。このページをブックマークしておくと便利です。</p>` +
+        `<p>3日前を過ぎてからのご連絡や、ご相談は、<a href="${LINE_URL}" target="_blank" rel="noopener">公式LINE</a>からお気軽にどうぞ。</p>`
+      : `<p>日程の変更やキャンセルは、<a href="${LINE_URL}" target="_blank" rel="noopener">公式LINE</a>からお気軽にご連絡ください。</p>`) +
     `</div><p class="center"><a href="/">レッスン一覧へ戻る</a></p>`;
   return page('ご予約ありがとうございます | MamaLima', body);
 }
@@ -146,7 +143,7 @@ export function readForm(form, m) {
   const g = (k) => String(form.get(k) || '').trim();
   const v = {
     slot: g('slot'), lastName: g('lastName'), firstName: g('firstName'), email: g('email'), tel: g('tel'),
-    childName: g('childName'), childAge: g('childAge'), memo: g('memo'), firstTime: g('firstTime'),
+    childName: g('childName'), childAge: g('childAge'), childBirth: g('childBirth'), memo: g('memo'), firstTime: g('firstTime'),
     agree: g('agree') === 'yes', rid: g('rid'), website: g('website'), answers: {},
   };
   for (const q of m.extraQuestions || []) v[q.id] = g(q.id);
@@ -156,7 +153,11 @@ export function readForm(form, m) {
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || v.email.length > 120) errors.push('メールアドレス');
   if (!/^[0-9０-９+\-－ー() ]{10,20}$/.test(v.tel)) errors.push('電話番号');
   if (!v.childName || v.childName.length > 30) errors.push('お子さまのお名前');
-  if (!v.childAge || v.childAge.length > 20) errors.push('お子さまの月齢');
+  // 生年月日から月齢を出す（以前のページから送られた月齢だけの申し込みも受け付ける）
+  if (v.childBirth) {
+    if (validBirth(v.childBirth, todayJst())) v.childAge = ageText(v.childBirth, todayJst());
+    else errors.push('お子さまの生年月日');
+  } else if (!v.childAge || v.childAge.length > 20) errors.push('お子さまの生年月日');
   if (v.memo.length > 1000) errors.push('いま気になっていること（1000文字まで）');
   for (const q of m.extraQuestions || []) {
     if (!q.options.includes(v[q.id])) errors.push(q.label);
@@ -243,7 +244,7 @@ async function handleBooking(request, env, m, fetcher, ctx) {
   }
   const booking = {
     requestId: v.rid, menuId: m.id, date, time: label, start: t.start, end: t.end,
-    lastName: v.lastName, firstName: v.firstName, email: v.email, tel: v.tel, childName: v.childName, childAge: v.childAge,
+    lastName: v.lastName, firstName: v.firstName, email: v.email, tel: v.tel, childName: v.childName, childAge: v.childAge, childBirth: v.childBirth || null,
     memo: v.memo, answers: v.answers, firstTime: v.firstTime, createdAt: new Date().toISOString(),
   };
   const ok = await insertBooking(db, booking, rule);
@@ -258,6 +259,7 @@ async function handleBooking(request, env, m, fetcher, ctx) {
   // 金額・期限の記録、LINEの紐付け、配信予約の作成（どれが失敗しても予約は完了）
   let link = { state: 'none' };
   if (saved) {
+    await attachCustomer(db, saved.id, saved.email, saved.created_at).catch(() => false);
     if (m.transfer) await startTransfer(db, saved.id).catch(() => false);
     link = await linkOnBooking(env, saved.id, readUid(request)).catch(() => ({ state: 'none' }));
     await scheduleBooking(db, saved.id).catch((e) => console.log('schedule failed', e && e.message));
@@ -271,7 +273,7 @@ async function handleBooking(request, env, m, fetcher, ctx) {
   ]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(sending);
   else await sending;
-  return donePage(m, booking, { mailGuide, lineCode: link.state === 'pending' ? link.code : null });
+  return donePage(m, booking, { mailGuide, lineCode: link.state === 'pending' ? link.code : null, manage: saved && saved.manage_token });
 }
 
 export const DAILY_CRON = '17 18 * * *';
@@ -303,6 +305,7 @@ export default {
     const lk = path.match(/^\/line\/link\/([0-9a-f]{32})$/);
     if (lk && (method === 'GET' || method === 'POST')) return handleLinkPage(request, env, lk[1]);
     if (method === 'GET' && url.searchParams.has('pl')) return captureUid(request);
+    if (path === '/my' || path.startsWith('/my/')) return handleMy(request, env, path, fetcher, ctx);
 
     if (method === 'POST') {
       const hit = path.match(/^\/lesson\/([a-z0-9-]+)$/);

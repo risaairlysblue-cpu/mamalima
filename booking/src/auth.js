@@ -7,14 +7,14 @@ const enc = new TextEncoder();
 const SESSION_HOURS = 12;
 export const COOKIE = 'mlb_admin';
 
-async function hmacHex(secret, msg) {
+export async function hmacHex(secret, msg) {
   const key = await crypto.subtle.importKey('raw', enc.encode(secret), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sig = await crypto.subtle.sign('HMAC', key, enc.encode(msg));
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
 // 長さが同じ文字列を、かかる時間が変わらない方法で比べる
-function sameText(a, b) {
+export function sameText(a, b) {
   if (typeof a !== 'string' || typeof b !== 'string' || a.length !== b.length) return false;
   let diff = 0;
   for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);

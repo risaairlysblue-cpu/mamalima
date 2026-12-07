@@ -1,7 +1,7 @@
 // メッセージテンプレート：差し込み項目・配信タイミング・最初から用意する文面
 
 import { menus, menuById, todayJst } from './menus.js';
-import { jpDate, LINE_URL } from './ui.js';
+import { jpDate, LINE_URL, BASE_URL } from './ui.js';
 
 const yen = (n) => `${Number(n).toLocaleString('ja-JP')}円`;
 
@@ -92,6 +92,7 @@ export const PLACEHOLDERS = [
   ['分割のご案内', '3ヶ月サポートの月々払いのときだけ'],
   ['ご連絡方法', 'メール：「このメールへの返信か、LINE」／LINE：「このLINE」'],
   ['LINE', '公式LINEのURL'],
+  ['予約の確認・変更', 'お客さまがご予約を確認・変更・キャンセルできるページのURL（3日前まで）'],
 ];
 
 const answersOf = (b) => {
@@ -131,6 +132,7 @@ export function placeholderValues(b, { channel = 'mail', bank = '' } = {}) {
     分割のご案内: monthly ? '※ 2回目以降のお支払いは、あらためてご案内いたします。' : '',
     ご連絡方法: channel === 'line' ? 'このLINE' : `このメールへの返信か、LINE（${LINE_URL}）`,
     LINE: LINE_URL,
+    '予約の確認・変更': b.manage_token ? `${BASE_URL}/my/b/${b.manage_token}` : '',
   };
 }
 
@@ -152,7 +154,7 @@ export function render(text, values) {
 export function sampleBooking(menuId = 'personal', now = new Date()) {
   const date = addDays(todayJst(now), 8);
   return {
-    id: 0, menu_id: menuId, date, time_label: '10:00〜11:30', start_min: 600, end_min: 690,
+    id: 0, manage_token: '0'.repeat(32), menu_id: menuId, date, time_label: '10:00〜11:30', start_min: 600, end_min: 690,
     last_name: '（お客さまの姓）', first_name: '（名）', child_name: '（お子さまのお名前）', email: '', answers: '{}',
     amount: menuById(menuId) && menuById(menuId).transfer ? 12000 : 0, pay_due: addDays(todayJst(now), 5), created_at: now.toISOString(),
   };
@@ -163,6 +165,32 @@ export const transferMenuIds = () => menus.filter((m) => m.transfer).map((m) => 
 // ---- 最初から用意するテンプレート（今までのメールの文面をそのまま移したもの） ----
 
 export const DEFAULT_TEMPLATES = [
+  {
+    key: 'booking_done',
+    name: 'ご予約完了のお知らせ',
+    enabled: 0, // 最初はオフ（管理画面でオンにできます）
+    timing: 'after_booking', offset: 0, at_time: '18:00', cond: '', menus: () => menus.filter((m) => !m.transfer).map((m) => m.id).join(','),
+    subject: '【MamaLima】ご予約ありがとうございます（{開催日} {時間}）',
+    body: `{保護者氏名} さま
+
+MamaLimaのリサです。
+このたびはご予約いただき、ありがとうございます。
+お子さまとお会いできるのを楽しみにしています。
+
+■ レッスン：{レッスン名}
+■ 日時：{開催日} {時間}
+■ 場所：{開催場所}
+■ {持ち物}
+■ {当日のお支払い}
+■ {追加の質問}
+
+ご予約の確認や、日時の変更・キャンセル（レッスンの3日前まで）は、こちらからできます。
+{予約の確認・変更}
+
+ご不明な点は、{ご連絡方法}でお気軽にご連絡ください。
+
+MamaLima`,
+  },
   {
     key: 'pay_guide',
     name: '振込のご案内',

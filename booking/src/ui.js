@@ -1,6 +1,7 @@
 // 画面の共通部品（色・文字・ページの外枠）
 
 export const LINE_URL = 'https://hpjouynr.autosns.app/line';
+export const BASE_URL = 'https://mamalima-booking.risa-airlys-blue.workers.dev';
 export const PRIVACY_URL = 'https://risaairlysblue-cpu.github.io/mamalima/privacy.html';
 
 const WEEK = ['日', '月', '火', '水', '木', '金', '土'];
