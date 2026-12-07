@@ -1,6 +1,6 @@
 // 管理画面（/admin）
 // ・ログイン（パスワードは Cloudflare の Secrets「ADMIN_PASSWORD」）
-// ・メニュー：予約一覧／顧客／日程／配信予約／テンプレート／外部連携／基本設定
+// ・メニュー：予約一覧／顧客／売上／日程／配信予約／テンプレート／外部連携／基本設定
 
 import { menus, menuById, todayJst } from './menus.js';
 import { getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
@@ -16,6 +16,7 @@ import {
   svcEnabled, lineMonthlyCap, lineSentThisMonth, listTemplates, getTemplate, ensureTemplates,
   rescheduleTemplate, scheduleBooking, sendNow, sendTemplateFor, stopDelivery, listDeliveries,
 } from './deliveries.js';
+import { salesPage, salesCsv } from './sales.js';
 import { customersPage, customerPage, saveNote } from './customers.js';
 import { KINDS, ghReady, ghBranch, fetchPublished, workingCopy, getDraft, saveDraft, discardDraft, diffEvents, bookingConflicts, publish, readEventForm, insertSorted } from './schedule.js';
 
@@ -55,6 +56,7 @@ const btnForm = (action, label, { confirm = '', hidden = {}, cls = 'small-btn' }
 const NAV = [
   ['/admin', '予約一覧'],
   ['/admin/customers', '顧客'],
+  ['/admin/sales', '売上'],
   ['/admin/schedule', '日程'],
   ['/admin/deliveries', '配信予約'],
   ['/admin/templates', 'テンプレート'],
@@ -905,6 +907,8 @@ export async function handleAdmin(request, env, path, fetcher) {
     if (tm) return templateEditPage(env, tm[1], flash);
     if (path === '/admin/integrations') return integrationsPage(env, flash);
     if (path === '/admin/settings') return settingsPage(env, flash);
+    if (path === '/admin/sales') return salesPage(env, url, shell, flash);
+    if (path === '/admin/sales.csv') return salesCsv(env, url);
     if (path === '/admin/customers') return customersPage(env, url, shell, flash);
     const cm = path.match(/^\/admin\/customers\/(\d+)$/);
     if (cm) return (await customerPage(env, cm[1], shell, flash)) || go('/admin/customers', 'notfound_c');
