@@ -1,6 +1,6 @@
 // 管理画面（/admin）
 // ・ログイン（パスワードは Cloudflare の Secrets「ADMIN_PASSWORD」）
-// ・メニュー：予約一覧／配信予約／テンプレート／外部連携／基本設定
+// ・メニュー：予約一覧／顧客／日程／配信予約／テンプレート／外部連携／基本設定
 
 import { menus, menuById, todayJst } from './menus.js';
 import { getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
@@ -16,6 +16,7 @@ import {
   svcEnabled, lineMonthlyCap, lineSentThisMonth, listTemplates, getTemplate, ensureTemplates,
   rescheduleTemplate, scheduleBooking, sendNow, sendTemplateFor, stopDelivery, listDeliveries,
 } from './deliveries.js';
+import { customersPage, customerPage, saveNote } from './customers.js';
 import { KINDS, ghReady, ghBranch, fetchPublished, workingCopy, getDraft, saveDraft, discardDraft, diffEvents, bookingConflicts, publish, readEventForm, insertSorted } from './schedule.js';
 
 const MAX_FAILURES = 5;
@@ -53,6 +54,7 @@ const btnForm = (action, label, { confirm = '', hidden = {}, cls = 'small-btn' }
 
 const NAV = [
   ['/admin', '予約一覧'],
+  ['/admin/customers', '顧客'],
   ['/admin/schedule', '日程'],
   ['/admin/deliveries', '配信予約'],
   ['/admin/templates', 'テンプレート'],
@@ -147,7 +149,8 @@ function bookingCard(b, dl) {
     (b.memo ? `<dt>気になること</dt><dd>${esc(b.memo)}</dd>` : '') +
     payInfo(b) +
     deliveryLines(dl) +
-    `<dt>申込日時</dt><dd>${esc(jpTime(b.created_at))}</dd>` +
+    `<dt>申込日時</dt><dd>${esc(jpTime(b.created_at))}${b.changed_at ? `（${esc(jpTime(b.changed_at))} にお客さまが日時を変更）` : ''}</dd>` +
+    (b.customer_id ? `<dt>お客さま</dt><dd><a href="/admin/customers/${b.customer_id}">これまでのご予約・メモ ›</a></dd>` : '') +
     (cancelled && b.cancelled_at ? `<dt>キャンセル</dt><dd>${esc(jpTime(b.cancelled_at))}</dd>` : '') +
     `</dl>` +
     (cancelled ? '' : payButtons(b)) +
@@ -853,6 +856,8 @@ const FLASH = {
   pl_field_bad: 'フィールド名の形式が違います（例：form7-1）。',
   banksaved: '振込先を保存しました。テンプレートの「テスト送信」で、お客さまに届く文面を確認できます。',
   capsaved: 'LINEの月の送信上限を保存しました。',
+  notesaved: 'メモを保存しました。',
+  notfound_c: 'そのお客さまの記録は見つかりませんでした。',
   paid: '入金済みにしました。',
   unpaid: '「入金済み」を取り消しました。',
   tsent: 'お知らせを送りました。',
@@ -900,6 +905,9 @@ export async function handleAdmin(request, env, path, fetcher) {
     if (tm) return templateEditPage(env, tm[1], flash);
     if (path === '/admin/integrations') return integrationsPage(env, flash);
     if (path === '/admin/settings') return settingsPage(env, flash);
+    if (path === '/admin/customers') return customersPage(env, url, shell, flash);
+    const cm = path.match(/^\/admin\/customers\/(\d+)$/);
+    if (cm) return (await customerPage(env, cm[1], shell, flash)) || go('/admin/customers', 'notfound_c');
     if (path === '/admin/schedule') return schedulePage(env, fetcher, url.searchParams.get('month'), flash);
     if (path === '/admin/schedule/edit' || path === '/admin/schedule/new') return eventEditPage(env, fetcher, url, flash);
     if (path === '/admin/schedule/publish') return publishPage(env, fetcher, flash);
@@ -1058,6 +1066,13 @@ export async function handleAdmin(request, env, path, fetcher) {
     if (!/^form\d+-\d+$/.test(field)) return go('/admin/integrations', 'pl_field_bad');
     await setSetting(db, 'proline_field', field);
     return go('/admin/integrations', 'pl_field');
+  }
+
+  // 顧客
+  if (path === '/admin/customers/note') {
+    const id = Number(form.get('id')) || 0;
+    if (!(await saveNote(db, id, form.get('note')))) return go('/admin/customers', 'notfound_c');
+    return go(`/admin/customers/${id}`, 'notesaved');
   }
 
   // 日程
