@@ -10,6 +10,7 @@ import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
 import { followupReady, lastKnownGasVersion, removeFromCalendar, reminderContent, tomorrowJst } from './followup.js';
+import { yen, getBankInfo, paymentGuideMail, nudgeMail, resendGuide, sendNudge, setPaid, nudgeAuto, dueDate } from './payment.js';
 
 const MAX_FAILURES = 5;
 const LOCK_MINUTES = 15;
@@ -33,6 +34,38 @@ const jpTime = (iso) => {
   return `${d.getUTCMonth() + 1}/${d.getUTCDate()} ${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
 };
 
+const mmdd = (iso) => `${Number(iso.slice(5, 7))}/${Number(iso.slice(8, 10))}`;
+
+// お振込みの状況
+function payInfo(b) {
+  if (!(b.amount > 0)) return '';
+  let state;
+  if (b.paid_at) state = `<strong>入金済み</strong>（${esc(jpTime(b.paid_at))}）`;
+  else {
+    const late = b.pay_due && b.pay_due < todayJst();
+    state = `<strong${late ? ' style="color:#b3261e"' : ''}>未入金</strong>（期限 ${esc(b.pay_due ? mmdd(b.pay_due) : '—')}${late ? '・期限を過ぎています' : ''}）`;
+  }
+  const mails = [b.pay_mail_at ? `振込先のお知らせ ${esc(jpTime(b.pay_mail_at))}` : '振込先のお知らせ：未送信', b.nudged_at ? `入金のお願い ${esc(jpTime(b.nudged_at))}` : '']
+    .filter(Boolean)
+    .join('／');
+  return `<dt>お振込み</dt><dd>${esc(yen(b.amount))}　${state}<br><small>${mails}</small></dd>`;
+}
+
+function payButtons(b) {
+  if (!(b.amount > 0)) return '';
+  const who = `${b.last_name}さま`;
+  const f = (action, label, confirmText, extra = '') =>
+    `<form method="post" action="/admin/${action}" data-confirm="${esc(confirmText)}"><input type="hidden" name="id" value="${esc(b.id)}">${extra}<button class="small-btn">${label}</button></form>`;
+  const btns = b.paid_at
+    ? [f('paid', '入金済みを取り消す', `${who}の「入金済み」を取り消しますか？`, '<input type="hidden" name="value" value="off">')]
+    : [
+        f('paid', '入金済みにする', `${who}（${yen(b.amount)}）を入金済みにしますか？`, '<input type="hidden" name="value" value="on">'),
+        f('nudge', '入金のお願いを送る', `${who}に「入金のお願い」のメールを送りますか？`),
+        b.pay_mail_at ? '' : f('payguide', '振込先のお知らせを送る', `${who}に振込先のお知らせメールを送りますか？`),
+      ];
+  return `<div class="row" style="margin-top:10px;justify-content:center;gap:8px;flex-wrap:wrap">${btns.join('')}</div>`;
+}
+
 function bookingCard(b) {
   const m = menuById(b.menu_id);
   const answers = Object.entries(JSON.parse(b.answers || '{}'))
@@ -53,9 +86,11 @@ function bookingCard(b) {
     `<dt>メール</dt><dd><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></dd>` +
     answers +
     (b.memo ? `<dt>気になること</dt><dd>${esc(b.memo)}</dd>` : '') +
+    payInfo(b) +
     `<dt>申込日時</dt><dd>${esc(jpTime(b.created_at))}</dd>` +
     (cancelled && b.cancelled_at ? `<dt>キャンセル</dt><dd>${esc(jpTime(b.cancelled_at))}</dd>` : '') +
     `</dl>` +
+    (cancelled ? '' : payButtons(b)) +
     (cancelled
       ? ''
       : `<form method="post" action="/admin/cancel" data-confirm="${esc(`${jpDate(b.date)} ${b.time_label} ${b.last_name}さまのご予約をキャンセルにしますか？\nキャンセルにすると、この枠はまた予約できるようになります。`)}"><input type="hidden" name="id" value="${esc(b.id)}"><p class="center" style="margin:10px 0 0"><button class="small-btn">キャンセルにする</button></p></form>`) +
@@ -76,6 +111,29 @@ async function lineBox(env) {
   return (
     `<div class="card"><div class="row"><span>LINE通知：<strong>${st.linked ? '登録済み' : '通知先が未登録'}</strong></span>` +
     `<div class="row">${st.linked ? btn('test', 'テスト通知を送る') + btn('unlink', '通知を解除', 'LINE通知を解除しますか？') : btn('code', '登録コードを発行')}</div></div>${codeHtml}</div>`
+  );
+}
+
+async function payBox(env) {
+  const db = env.DB;
+  const bank = await getBankInfo(db);
+  const auto = await nudgeAuto(db);
+  const ready = (await lastKnownGasVersion(db)) >= 2;
+  const f = (action, label, extra = '', confirmText = '') =>
+    `<form method="post" action="/admin/${action}"${confirmText ? ` data-confirm="${esc(confirmText)}"` : ''}>${extra}<button class="small-btn">${label}</button></form>`;
+  return (
+    `<div class="card"><div class="row"><span>銀行振込のご案内：<strong>${bank ? (ready ? '動いています' : 'Apps Script の確認が必要です') : '振込先が未登録です'}</strong></span></div>` +
+    `<p style="margin:6px 0 0;font-size:13px">マンツーマン・マッサージのみ・3ヶ月継続サポートのご予約が入ると、お客さまに振込先と期限（お申し込みから${5}日以内・レッスン前日まで）をメールでお知らせします。振込先はホームページには表示されません。</p>` +
+    `<form method="post" action="/admin/bank" style="margin-top:10px"><label for="bank" style="font-size:13px">振込先（銀行名・支店名・種類・口座番号・口座名義）</label>` +
+    `<textarea id="bank" name="bank" rows="4" maxlength="400" placeholder="例：〇〇銀行 〇〇支店\n普通 1234567\nママリマ リサ">${esc(bank)}</textarea>` +
+    `<p class="center" style="margin:8px 0 0"><button class="small-btn">振込先を保存する</button></p></form>` +
+    `<div class="row" style="margin-top:12px"><span>入金のお願い（期限の前日18時に自動送信）：<strong>${auto ? 'オン' : 'オフ'}</strong></span>` +
+    f('nudge-auto', auto ? 'オフにする' : 'オンにする', `<input type="hidden" name="value" value="${auto ? 'off' : 'on'}">`, auto ? '入金のお願いの自動送信をオフにしますか？' : '入金のお願いの自動送信をオンにしますか？\n期限が明日で「入金済み」になっていない方に、毎日18時にお送りします。') +
+    `</div>` +
+    `<div class="row" style="margin-top:10px;justify-content:flex-end;gap:8px;flex-wrap:wrap">` +
+    f('pay/sample', '振込案内の見本を受け取る', '<input type="hidden" name="kind" value="guide">') +
+    f('pay/sample', '入金のお願いの見本を受け取る', '<input type="hidden" name="kind" value="nudge">') +
+    `</div></div>`
   );
 }
 
@@ -135,6 +193,7 @@ async function dashboard(env, view, flash) {
     (await lineBox(env)) +
     mailBox(env) +
     (await followBox(env)) +
+    (await payBox(env)) +
     `<div class="row" style="margin-top:14px"><span>${past ? '過去90日の予約' : '今日以降の予約'}</span>` +
     `<a href="/admin${past ? '' : '?view=past'}">${past ? '今日以降の予約を見る' : '過去の予約を見る'}</a></div>` +
     (list || `<p class="center" style="margin:30px 0">${past ? '過去90日の予約はありません。' : 'まだ予約はありません。'}</p>`) +
@@ -144,9 +203,17 @@ async function dashboard(env, view, flash) {
 }
 
 const FLASH = {
+  banksaved: '振込先を保存しました。「振込案内の見本を受け取る」で、お客さまに届く文面を確認できます。',
+  nobank: '振込先がまだ登録されていません。「銀行振込のご案内」の欄で振込先を保存してください。',
+  nudgeon: '入金のお願いの自動送信をオンにしました。',
+  nudgeoff: '入金のお願いの自動送信をオフにしました。',
+  paid: '入金済みにしました。',
+  unpaid: '「入金済み」を取り消しました。',
+  nudgesent: '入金のお願いのメールを送りました。',
+  guidesent: '振込先のお知らせメールを送りました。',
   gasok: '前日リマインドとカレンダー登録が使えるようになりました。',
   gasold: 'Apps Script がまだ新しいコード（バージョン2）になっていないようです。「デプロイを管理」→ 鉛筆 →「新バージョン」でデプロイしたか確認してください。',
-  samplesent: 'リマインドメールの見本を、MamaLima の Gmail に送りました。',
+  samplesent: '見本のメールを、MamaLima の Gmail に送りました。',
   mailfail_key: 'テストメールを送れませんでした（合言葉が一致しません）。Apps Script に最新のコードを貼り付けて保存し、「新しいデプロイ」で出たURLを NOTIFY_MAIL_URL に登録しているか確認してください。',
   mailfail_html: 'テストメールを送れませんでした（Apps Script がログイン画面かエラー画面を返しました）。デプロイの「アクセスできるユーザー」が「全員」になっているか、デプロイ時の許可が済んでいるか確認してください。',
   mailfail_notfound: 'テストメールを送れませんでした（URLが見つかりません）。デプロイを削除・アーカイブしていないか、NOTIFY_MAIL_URL が最新のURLか確認してください。',
@@ -218,6 +285,42 @@ export async function handleAdmin(request, env, path, fetcher) {
     const ok = Number.isInteger(id) && (await cancelBooking(db, id, new Date().toISOString()));
     if (ok) await removeFromCalendar(env, fetcher, id).catch(() => false);
     return redirect(`/admin?done=${ok ? 'cancelled' : 'notfound'}`);
+  }
+  if (path === '/admin/bank') {
+    const bank = String(form.get('bank') || '').replace(/\r\n?/g, '\n').trim().slice(0, 400);
+    await setSetting(db, 'bank_info', bank);
+    return redirect('/admin?done=banksaved');
+  }
+  if (path === '/admin/nudge-auto') {
+    const on = form.get('value') === 'on';
+    await setSetting(db, 'nudge_auto', on ? '1' : '0');
+    return redirect(`/admin?done=${on ? 'nudgeon' : 'nudgeoff'}`);
+  }
+  if (path === '/admin/paid') {
+    const id = Number(form.get('id'));
+    const ok = Number.isInteger(id) && (await setPaid(db, id, form.get('value') === 'on'));
+    return redirect(`/admin?done=${ok ? (form.get('value') === 'on' ? 'paid' : 'unpaid') : 'notfound'}`);
+  }
+  if (path === '/admin/nudge' || path === '/admin/payguide') {
+    const id = Number(form.get('id'));
+    if (!Number.isInteger(id)) return redirect('/admin?done=notfound');
+    const r = path === '/admin/nudge' ? await sendNudge(env, fetcher, id) : await resendGuide(env, fetcher, id);
+    if (r.ok) return redirect(`/admin?done=${path === '/admin/nudge' ? 'nudgesent' : 'guidesent'}`);
+    return redirect(`/admin?done=${r.reason === 'nobank' ? 'nobank' : r.reason === 'notfound' ? 'notfound' : 'mailfail_' + r.reason}`);
+  }
+  if (path === '/admin/pay/sample') {
+    const bank = await getBankInfo(db);
+    if (!bank) return redirect('/admin?done=nobank');
+    const today = todayJst();
+    const date = tomorrowJst(new Date(Date.now() + 6 * 86400000));
+    const row = {
+      date, time_label: '10:00〜11:30', last_name: '（お客さまの姓）', first_name: '（名）', email: '', answers: '{}',
+      amount: 12000, pay_due: dueDate(today, date),
+    };
+    const build = form.get('kind') === 'nudge' ? nudgeMail : paymentGuideMail;
+    const sample = build(menuById('personal'), row, bank);
+    const r = await sendMailDetailed(env, fetcher, { subject: `【見本】${sample.subject}`, body: `※ お客さまに届くメールの見本です（実際の予約ではありません）。\n\n${'-'.repeat(30)}\n${sample.body}` });
+    return redirect(`/admin?done=${r.ok ? 'samplesent' : 'mailfail_' + r.reason}`);
   }
   if (path === '/admin/gas/check') {
     const ok = await followupReady(env, fetcher);

@@ -6,6 +6,7 @@
 // ※ 将来は管理画面＋データベース（D1）から読み込む予定です。
 //
 // calendar: カレンダーのどの予定をこのレッスンの日程として使うか
+// transfer: 銀行振込でお支払いいただくレッスン（予約後に振込先をメールでお知らせする）
 
 import fallbackEvents from '../../data/events.json' with { type: 'json' };
 
@@ -37,6 +38,8 @@ export const menus = [
     duration: '90分',
     calendar: (e) => e.kind === 'private',
     minutes: 90,
+    payNote: 'お支払いは銀行振込です。振込先は、ご予約のあとにご案内します。',
+    transfer: { amount: 12000 },
   },
   {
     id: 'photo',
@@ -66,6 +69,16 @@ export const menus = [
     note: 'ここでは初回レッスン（90分）の日時をお選びください。2回目以降は個別に調整します。',
     calendar: (e) => e.kind === 'private',
     minutes: 90,
+    payNote: 'お支払いは銀行振込です。振込先は、ご予約のあとにご案内します。',
+    extraQuestions: [
+      {
+        id: 'plan',
+        label: 'お支払い方法',
+        options: ['月々のお支払い（30,000円×3回）', '一括払い（90,000円）'],
+      },
+    ],
+    // 月々のお支払いは初回分（30,000円）をご案内し、2回目以降は個別にご案内する
+    transfer: { byAnswer: 'plan', amounts: { '月々のお支払い（30,000円×3回）': 30000, '一括払い（90,000円）': 90000 }, monthly: '月々のお支払い（30,000円×3回）' },
   },
   {
     id: 'massage',
@@ -75,6 +88,8 @@ export const menus = [
     calendar: (e) => e.kind === 'private',
     minutes: 60,
     step: 30, // 30分ずらしで開始できる（10:00〜11:00 と 10:30〜11:30）
+    payNote: 'お支払いは銀行振込です。振込先は、ご予約のあとにご案内します。',
+    transfer: { amount: 3000 },
   },
   {
     id: 'aroma',

@@ -63,13 +63,13 @@ test('予約できる。無料相談30分が埋まると、重なる3ヶ月サ�
   assert.deepEqual(fullLabels(await (await call(env, '/lesson/free')).text()), ['10:30〜11:00']);
 
   // 満席の枠に申し込んでも保存されない（画面が古いままの場合など）
-  const again = await call(env, '/lesson/support', { method: 'POST', form: person({ slot: '2099-01-05|10:00〜11:30' }) });
+  const again = await call(env, '/lesson/support', { method: 'POST', form: person({ slot: '2099-01-05|10:00〜11:30', plan: '一括払い（90,000円）' }) });
   assert.equal(again.status, 409);
   assert.ok((await again.text()).includes('ほかの方のご予約が入りました'));
   assert.equal(count(env), 1);
 
   // 重ならない枠は予約できる
-  const ok = await call(env, '/lesson/support', { method: 'POST', form: person({ slot: '2099-01-05|13:00〜14:30' }) });
+  const ok = await call(env, '/lesson/support', { method: 'POST', form: person({ slot: '2099-01-05|13:00〜14:30', plan: '一括払い（90,000円）' }) });
   assert.equal(ok.status, 200);
   assert.equal(count(env), 2);
 });

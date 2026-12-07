@@ -9,7 +9,8 @@ import { isAccepting, confirmedBookings, insertBooking, findByRequestId, deleteE
 import { handleAdmin } from './admin.js';
 import { handleWebhook, notifyAdmin } from './line.js';
 import { sendMail } from './mail.js';
-import { addBookingToCalendar, sendReminders, syncCalendar } from './followup.js';
+import { addBookingToCalendar, sendReminders, syncCalendar, lastKnownGasVersion } from './followup.js';
+import { startTransfer, sendNudges, getBankInfo } from './payment.js';
 import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
 
 export { esc, jpDate };
@@ -108,7 +109,7 @@ function notFound() {
   return page('ページが見つかりません | MamaLima', '<h1>ページが見つかりませんでした</h1><p class="center"><a href="/">レッスン一覧へ戻る</a></p>', { status: 404 });
 }
 
-function donePage(m, b) {
+function donePage(m, b, { mailGuide = false } = {}) {
   const extra = Object.entries(b.answers || {})
     .map(([k, val]) => {
       const q = (m.extraQuestions || []).find((x) => x.id === k);
@@ -124,6 +125,9 @@ function donePage(m, b) {
     (m.place ? `<li>${esc(m.place)}</li>` : '') +
     `<li>${esc(b.lastName)} ${esc(b.firstName)} さま</li>${extra}</ul>` +
     `<p>${esc(m.payNote || 'お支払い方法は、MamaLimaからのご連絡でご案内します。')}</p>` +
+    (mailGuide
+      ? `<p>ご予約の内容と振込先を、ご入力のメールアドレス（${esc(b.email)}）にお送りします。届かないときは、迷惑メールのフォルダもご確認ください。</p>`
+      : '') +
     (m.bring ? `<p>${esc(m.bring)}</p>` : '') +
     `<p>日程の変更やキャンセルは、<a href="${LINE_URL}" target="_blank" rel="noopener">公式LINE</a>からお気軽にご連絡ください。</p>` +
     `</div><p class="center"><a href="/">レッスン一覧へ戻る</a></p>`;
@@ -243,26 +247,30 @@ async function handleBooking(request, env, m, fetcher, ctx) {
   // LINE通知は裏で送る（失敗しても予約は完了）
   const origin = new URL(request.url).origin;
   const saved = await findByRequestId(db, v.rid);
+  const mailGuide = !!(m.transfer && (await getBankInfo(db)) && (await lastKnownGasVersion(db)) >= 2);
   const sending = Promise.all([
     notifyAdmin(env, fetcher, notifyText(m, booking, origin)),
     sendMail(env, fetcher, mailContent(m, booking, origin)),
     saved ? addBookingToCalendar(env, fetcher, saved.id).catch(() => false) : false,
+    saved && m.transfer ? startTransfer(env, fetcher, saved.id).catch(() => false) : false,
   ]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(sending);
   else await sending;
-  return donePage(m, booking);
+  return donePage(m, booking, { mailGuide });
 }
 
 export const REMIND_CRON = '0 9 * * *';
 
 export default {
-  // 毎日 日本時間18時：翌日のご予約の方へリマインドメール
+  // 毎日 日本時間18時：翌日のご予約の方へリマインドメール、お振込み期限が明日の方へ入金のお願い（オンのときだけ）
   // 毎日 日本時間 午前3時17分：保管期間（予約日から1年）を過ぎた予約を削除し、カレンダーの登録漏れを補う
   async scheduled(event, env, ctx, fetcher = fetch) {
     if (!env.DB) return;
     if (event && event.cron === REMIND_CRON) {
       const r = await sendReminders(env, fetcher);
       console.log(`reminders sent: ${r.sent}, failed: ${r.failed}${r.skipped ? ' (apps script v2 not ready)' : ''}`);
+      const n = await sendNudges(env, fetcher);
+      console.log(`payment nudges sent: ${n.sent}${n.skipped ? ' (off)' : ''}`);
       return;
     }
     const { deleted } = await deleteExpired(env.DB, todayJst());
