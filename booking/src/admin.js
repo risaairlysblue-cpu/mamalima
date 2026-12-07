@@ -4,12 +4,13 @@
 // ・予約の一覧（今後の予約・過去の予約）とキャンセル
 
 import { menuById, todayJst } from './menus.js';
-import { isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
+import { getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
 import { followupReady, lastKnownGasVersion, removeFromCalendar, reminderContent, tomorrowJst } from './followup.js';
+import { prolineReady, prolineMisconfigured, prolineField, recentLogs, sendProlineText, UID_RE } from './proline.js';
 import { yen, getBankInfo, paymentGuideMail, nudgeMail, resendGuide, sendNudge, setPaid, nudgeAuto, dueDate } from './payment.js';
 
 const MAX_FAILURES = 5;
@@ -114,6 +115,37 @@ async function lineBox(env) {
   );
 }
 
+const REASONS = {
+  config: 'フォームのURL（PROLINE_FORM_URL）が登録されていないか、形式が違います',
+  uid: 'ユーザーIDの形式が違います',
+  network: 'プロラインから返事がありませんでした',
+  empty: '本文が空です',
+};
+
+async function prolineBox(env) {
+  const db = env.DB;
+  const field = await prolineField(db);
+  const testUid = (await getSetting(db, 'proline_test_uid', '')) || '';
+  const logs = await recentLogs(db, 'proline', 5);
+  const status = prolineReady(env) ? '設定済み' : prolineMisconfigured(env) ? 'URLの形式が違うようです' : '未設定';
+  const logHtml = logs.length
+    ? `<ul style="margin:8px 0 0;padding-left:18px;font-size:13px">${logs
+        .map((l) => `<li>${esc(jpTime(l.at))}　${l.ok ? '成功' : '失敗'}${l.action === 'test' ? '（テスト）' : ''}${l.ok ? '' : `：${esc(REASONS[l.detail] || l.detail)}`}</li>`)
+        .join('')}</ul>`
+    : '<p style="margin:8px 0 0;font-size:13px">まだ送信の記録はありません。</p>';
+  return (
+    `<div class="card"><div class="row"><span>お客さま用LINE（プロライン経由）：<strong>${status}</strong></span></div>` +
+    `<p style="margin:6px 0 0;font-size:13px">プロラインの「予約システム連携（送信用）」フォームを通して、お客さまのLINEにお知らせを送ります。1通ごとにLINE公式アカウントの月の配信数を使います。</p>` +
+    `<form method="post" action="/admin/proline/test" style="margin-top:10px" data-confirm="このユーザーIDの方に、テストメッセージを1通送りますか？">` +
+    `<label for="puid" style="font-size:13px">テスト送信先のユーザーID（プロラインの友だち情報に表示される英数字）</label>` +
+    `<input id="puid" name="uid" maxlength="32" value="${esc(testUid)}" autocomplete="off">` +
+    `<p class="center" style="margin:8px 0 0"><button class="small-btn">テスト送信する</button></p></form>` +
+    `<form method="post" action="/admin/proline/field" style="margin-top:10px"><label for="pfield" style="font-size:13px">本文のフィールド名（例：form7-1）</label>` +
+    `<input id="pfield" name="field" maxlength="20" value="${esc(field)}"><p class="center" style="margin:8px 0 0"><button class="small-btn">保存する</button></p></form>` +
+    `<p style="margin:10px 0 0;font-size:13px"><strong>最近の送信</strong></p>${logHtml}</div>`
+  );
+}
+
 async function payBox(env) {
   const db = env.DB;
   const bank = await getBankInfo(db);
@@ -194,6 +226,7 @@ async function dashboard(env, view, flash) {
     mailBox(env) +
     (await followBox(env)) +
     (await payBox(env)) +
+    (await prolineBox(env)) +
     `<div class="row" style="margin-top:14px"><span>${past ? '過去90日の予約' : '今日以降の予約'}</span>` +
     `<a href="/admin${past ? '' : '?view=past'}">${past ? '今日以降の予約を見る' : '過去の予約を見る'}</a></div>` +
     (list || `<p class="center" style="margin:30px 0">${past ? '過去90日の予約はありません。' : 'まだ予約はありません。'}</p>`) +
@@ -203,6 +236,11 @@ async function dashboard(env, view, flash) {
 }
 
 const FLASH = {
+  pl_ok: 'プロライン経由でテストメッセージを送りました。LINEに届いたか確認してください。',
+  pl_fail: 'テストメッセージを送れませんでした。下の「最近の送信」に理由が出ています。',
+  pl_uid: 'ユーザーIDの形式が違います（英数字のみ）。',
+  pl_field: '本文のフィールド名を保存しました。',
+  pl_field_bad: 'フィールド名の形式が違います（例：form7-1）。',
   banksaved: '振込先を保存しました。「振込案内の見本を受け取る」で、お客さまに届く文面を確認できます。',
   nobank: '振込先がまだ登録されていません。「銀行振込のご案内」の欄で振込先を保存してください。',
   nudgeon: '入金のお願いの自動送信をオンにしました。',
@@ -321,6 +359,19 @@ export async function handleAdmin(request, env, path, fetcher) {
     const sample = build(menuById('personal'), row, bank);
     const r = await sendMailDetailed(env, fetcher, { subject: `【見本】${sample.subject}`, body: `※ お客さまに届くメールの見本です（実際の予約ではありません）。\n\n${'-'.repeat(30)}\n${sample.body}` });
     return redirect(`/admin?done=${r.ok ? 'samplesent' : 'mailfail_' + r.reason}`);
+  }
+  if (path === '/admin/proline/test') {
+    const uid = String(form.get('uid') || '').trim();
+    if (!UID_RE.test(uid)) return redirect('/admin?done=pl_uid');
+    await setSetting(db, 'proline_test_uid', uid);
+    const r = await sendProlineText(env, fetcher, uid, '【テスト】MamaLima 予約システムからのテスト送信です。\nこのメッセージが届いていれば、予約のお知らせをLINEでお送りできます。', 'test');
+    return redirect(`/admin?done=${r.ok ? 'pl_ok' : 'pl_fail'}`);
+  }
+  if (path === '/admin/proline/field') {
+    const field = String(form.get('field') || '').trim();
+    if (!/^form\d+-\d+$/.test(field)) return redirect('/admin?done=pl_field_bad');
+    await setSetting(db, 'proline_field', field);
+    return redirect('/admin?done=pl_field');
   }
   if (path === '/admin/gas/check') {
     const ok = await followupReady(env, fetcher);
