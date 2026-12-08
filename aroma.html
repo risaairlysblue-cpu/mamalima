@@ -24,7 +24,7 @@
       <div class="hero-price">
         <strong>34,100円</strong><small>（税込）／オンライン</small>
       </div>
-      <a class="btn btn-primary" href="#form">お申し込みフォームへ →</a>
+      <a class="btn btn-primary" href="https://mamalima-booking.risa-airlys-blue.workers.dev/lesson/aroma">受講日を選んで申し込む →</a>
       <a class="btn btn-tan" href="calendar.html">カレンダーで開催日を確認する →</a>
     </div>
 
@@ -149,8 +149,8 @@
     </div>
 
     <div class="flow-list">
-      <article class="flow-item"><span class="num">STEP 1</span><div><h3>フォームからお申し込み</h3><p>このページのフォームから、ご希望の受講日をお知らせください。</p></div></article>
-      <article class="flow-item"><span class="num">STEP 2</span><div><h3>振込先のご案内</h3><p>お申し込み後、公式LINEから振込先をご案内します。友だち追加がまだの方は、先に登録をお願いします。</p></div></article>
+      <article class="flow-item"><span class="num">STEP 1</span><div><h3>予約ページからお申し込み</h3><p>受講日を選んで、キットの郵送先などを入力してください。</p></div></article>
+      <article class="flow-item"><span class="num">STEP 2</span><div><h3>振込先のご案内</h3><p>お申し込みのあと、ご予約の内容と振込先をメールでお送りします。</p></div></article>
       <article class="flow-item"><span class="num">STEP 3</span><div><h3>お振込み</h3><p>ご案内した口座へお振込みをお願いします。</p></div></article>
       <article class="flow-item"><span class="num">STEP 4</span><div><h3>スターターキットの郵送</h3><p>ご入金の確認後、スターターキットを郵送します。</p></div></article>
       <article class="flow-item"><span class="num">STEP 5</span><div><h3>事前の準備</h3><p>キットが届きましたら中身をご確認いただき、テキストを事前にご一読ください。</p></div></article>
@@ -195,99 +195,27 @@
         <li>オンライン受講の場合は、教材等の送料が別途加算されます。</li>
       </ul>
 
-      <a class="btn btn-primary" href="#form">お申し込みフォームへ →</a>
+      <a class="btn btn-primary" href="https://mamalima-booking.risa-airlys-blue.workers.dev/lesson/aroma">受講日を選んで申し込む →</a>
     </div>
   </div>
 </section>
 
-<!-- 申し込みフォーム -->
+<!-- お申し込み（予約システム） -->
 <section class="tone-soft" id="form">
   <div class="section-inner narrow">
     <div class="heading-center">
       <p class="section-kicker">Application</p>
       <h2>お申し込み</h2>
-      <p class="page-lead" style="margin-top:20px;">＊印は入力必須の項目です。</p>
     </div>
 
-    <div class="callout-box" style="background:var(--color-bg-card); text-align:left; margin-bottom:26px;">
-      <p style="margin:0 0 14px;"><strong>お申し込みの前に、公式LINEの友だち追加をお願いします。</strong></p>
-      <p style="margin:0 0 18px;">振込先のご案内や、当日までのやりとりは公式LINEからお送りします。</p>
-      <div class="box-actions" style="justify-content:flex-start;">
-        <a class="btn btn-primary" href="https://hpjouynr.autosns.app/line" target="_blank" rel="noopener">公式LINEを友だち追加する →</a>
+    <div class="callout-box" style="background:var(--color-bg-card); text-align:left;">
+      <p style="margin:0 0 14px;">予約ページで受講日を選んで、お名前・キットの郵送先・受講の形式などを入力してください。</p>
+      <p style="margin:0 0 14px;">スターターキットを郵送するため、1〜2週間先の受講日をお選びください。ご希望の日がないときや、対面・別日程・分割をご希望のときは、LINEからお気軽にご相談ください。</p>
+      <p style="margin:0 0 18px;">お申し込みのあと、振込先をメールでご案内します。</p>
+      <div class="box-actions" style="justify-content:center;">
+        <a class="btn btn-primary" href="https://mamalima-booking.risa-airlys-blue.workers.dev/lesson/aroma">受講日を選んで申し込む →</a>
       </div>
     </div>
-
-    <form class="card ajax-form" action="https://formspree.io/f/xrpzrbpb" method="POST"
-          data-sheet="アロマ講座申し込み"
-          data-done-text="お申し込みありがとうございます。公式LINEから振込先をご案内しますので、少々お待ちください。">
-      <div class="card-body">
-        <input type="hidden" name="_subject" value="【アロマ認定講師講座】お申し込み">
-
-        <div class="form-field">
-          <label for="ar-name">お名前（ふりがなも） ＊</label>
-          <input type="text" id="ar-name" name="お名前" placeholder="例：山田　花子（やまだ　はなこ）" required>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-email">メールアドレス ＊</label>
-          <input type="email" id="ar-email" name="email" placeholder="メールアドレスを入力" required>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-line">公式LINEのご登録名 ＊</label>
-          <p class="field-note" style="margin:0 0 8px;">LINEでご案内するため、上のお名前と違う場合はLINEでの表示名をお書きください。</p>
-          <input type="text" id="ar-line" name="LINEのご登録名" placeholder="例：はなこ" required>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-tel">電話番号 ＊</label>
-          <p class="field-note" style="margin:0 0 8px;">キットの郵送や、当日の急なご連絡に使用します。</p>
-          <input type="tel" id="ar-tel" name="電話番号" placeholder="例：090-1234-5678" required>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-address">キットの郵送先ご住所 ＊</label>
-          <textarea id="ar-address" name="郵送先ご住所" placeholder="スターターキットをお送りします" required></textarea>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-date1">ご希望の受講日（第1希望） ＊</label>
-          <p class="field-note" style="margin:0 0 8px;">キット郵送のため、1〜2週間先の日程でお願いします。</p>
-          <input type="date" id="ar-date1" name="第1希望" required>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-date2">ご希望の受講日（第2希望）</label>
-          <input type="date" id="ar-date2" name="第2希望">
-        </div>
-
-        <div class="form-field">
-          <label>受講の形式 ＊</label>
-          <div class="radio-group">
-            <label><input type="radio" name="受講の形式" value="オンライン（1日で受講）" required> オンライン（1日で受講）</label>
-            <label><input type="radio" name="受講の形式" value="オンライン（2日に分けて受講）"> オンライン（2日に分けて受講）</label>
-            <label><input type="radio" name="受講の形式" value="対面を希望・相談したい"> 対面を希望・相談したい</label>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label>エッセンシャルオイルをお持ちですか ＊</label>
-          <div class="radio-group">
-            <label><input type="radio" name="オイルの有無" value="持っている" required> 持っている</label>
-            <label><input type="radio" name="オイルの有無" value="持っていない（サンプル購入を希望）"> 持っていない（サンプル購入を希望）</label>
-            <label><input type="radio" name="オイルの有無" value="持っていない（相談したい）"> 持っていない（相談したい）</label>
-          </div>
-        </div>
-
-        <div class="form-field">
-          <label for="ar-message">ご質問・ご要望</label>
-          <textarea id="ar-message" name="ご質問・ご要望" placeholder="気になっていることがあれば、なんでもどうぞ"></textarea>
-        </div>
-
-        <button type="submit" class="btn btn-dark btn-block">この内容で申し込む</button>
-        <p class="form-status"></p>
-      </div>
-    </form>
 
     <p class="center" style="margin-top:2em;">
       先に聞いてみたいことがあれば、

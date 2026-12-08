@@ -117,6 +117,18 @@ const EVENT_KINDS = {
   collab:   { short: "コラボ",   label: "コラボ",             listed: true },
 };
 
+// 予約システム（空いている日時を選んで、その場でご予約できる）
+const BOOKING_URL = "https://mamalima-booking.risa-airlys-blue.workers.dev";
+// 個別の日（private）は無料相談・単発・マッサージ・3ヶ月サポートで共通なので、レッスンを選ぶページへ
+const BOOK_BY_KIND = {
+  private: { href: `${BOOKING_URL}/`, label: "レッスンを選んで予約する →" },
+  group: { href: `${BOOKING_URL}/lesson/group`, label: "この日を予約する →" },
+  aroma: { href: `${BOOKING_URL}/lesson/aroma`, label: "この日に申し込む →" },
+};
+function bookingOf(ev) {
+  return BOOK_BY_KIND[ev.kind] || null;
+}
+
 function kindOf(ev) {
   return EVENT_KINDS[ev.kind] ? ev.kind : "nukumori";
 }
@@ -254,9 +266,10 @@ function renderEventList(listEl, events, { emptyText = "現在募集中のイベ
     const card = document.createElement("div");
     card.className = "event-card" + (full ? " full" : "");
     // applyUrl（サイト内の申し込みフォーム）があればそちらを優先する
-    const href = ev.applyUrl || ev.lineUrl;
-    const isExternal = href && /^https?:/.test(href);
-    const label = ev.applyLabel || (ev.applyUrl ? "申し込む →" : "LINEで申し込む →");
+    const bk = bookingOf(ev);
+    const href = bk ? bk.href : ev.applyUrl || ev.lineUrl;
+    const isExternal = !bk && href && /^https?:/.test(href);
+    const label = bk ? bk.label : ev.applyLabel || (ev.applyUrl ? "申し込む →" : "LINEで申し込む →");
     const applyLink = !full && href
       ? `<a href="${href}"${isExternal ? ' target="_blank" rel="noopener"' : ""} class="link-arrow">${label}</a>`
       : "";
@@ -476,11 +489,12 @@ function renderDayDetail(el, dateKey, dayEvents) {
     if (ev.price != null) rows.push(`${yen(ev.price)}（税込）`);
     if (ev.note) rows.push(ev.note);
 
-    const href = ev.applyUrl || ev.lineUrl;
-    const isExternal = href && /^https?:/.test(href);
+    const bk = bookingOf(ev);
+    const href = bk ? bk.href : ev.applyUrl || ev.lineUrl;
+    const isExternal = !bk && href && /^https?:/.test(href);
     const full = isEventFull(ev);
     const link = !full && href
-      ? `<a href="${href}"${isExternal ? ' target="_blank" rel="noopener"' : ""} class="link-arrow">${ev.applyLabel || "詳しく見る →"}</a>`
+      ? `<a href="${href}"${isExternal ? ' target="_blank" rel="noopener"' : ""} class="link-arrow">${bk ? bk.label : ev.applyLabel || "詳しく見る →"}</a>`
       // 枠ごとに「満席」を出しているときは、下にもう一度出さない
       : (full && !sessionsOf(ev).some((sn) => sn.full)
           ? '<span class="detail-full">満席</span>' : "");
