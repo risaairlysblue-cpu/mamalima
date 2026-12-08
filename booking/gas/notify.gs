@@ -95,3 +95,8 @@ function doGet(e) {
   }
   return ContentService.createTextOutput('MamaLima 予約通知：動作中（バージョン' + VERSION + '）');
 }
+
+// カレンダーの許可を出すための関数（エディタで選んで「実行」→「Google カレンダー」にチェックして許可）
+function authorizeCalendar() {
+  CalendarApp.getDefaultCalendar().getName();
+}
