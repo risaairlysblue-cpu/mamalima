@@ -3,12 +3,12 @@
 // ・メニュー：予約一覧／顧客／売上／日程／配信予約／テンプレート／外部連携／基本設定
 
 import { menus, menuById, todayJst } from './menus.js';
-import { getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
+import { bookingsWithoutCalendar, getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
-import { followupReady, lastKnownGasVersion, removeFromCalendar } from './followup.js';
+import { followupReady, lastKnownGasVersion, removeFromCalendar, syncCalendar } from './followup.js';
 import { prolineReady, prolineMisconfigured, prolineField, recentLogs, sendProlineText, UID_RE } from './proline.js';
 import { yen, getBankInfo, setPaid } from './payment.js';
 import { TIMINGS, CHANNELS, CONDS, PLACEHOLDERS, timingText, render, placeholderValues, sampleBooking } from './templates.js';
@@ -519,11 +519,22 @@ async function integrationsPage(env, flash) {
         );
 
   const calOn = await svcEnabled(db, 'calendar');
+  const calMissing = (await bookingsWithoutCalendar(db, todayJst())).length;
+  const calLogs = await recentLogs(db, 'calendar', 5);
+  const calLogHtml = calLogs.length
+    ? `<p class="small" style="margin:8px 0 0">最近の記録：<br>${calLogs
+        .map((l) => `${esc(jpTime(l.at))}　${esc(CAL_ACT[l.action] || l.action)}：${l.ok ? '成功' : `失敗（${esc(CAL_REASON[l.detail] || l.detail)}）`}${l.ok && l.action === 'sync' ? `（${esc(l.detail)}件）` : ''}`)
+        .join('<br>')}</p>`
+    : '';
   const calendar = card(
     'Googleカレンダー',
     v < 2 ? 'Apps Script の確認待ち' : calOn ? '連携中' : 'オフ',
     'ご予約を mamalima.room のカレンダーに登録し、キャンセルすると削除します。毎晩、登録漏れも補います。',
-    `<div class="row" style="margin-top:10px;justify-content:flex-end">${toggle('calendar', calOn, 'カレンダー登録')}</div>`,
+    (calMissing ? `<p class="small" style="margin:8px 0 0">まだカレンダーに入っていないご予約：<strong>${calMissing}件</strong></p>` : '') +
+      calLogHtml +
+      `<div class="row" style="margin-top:10px;justify-content:flex-end;gap:8px">` +
+      (calOn && v >= 2 ? btnForm('/admin/calendar/sync', '今すぐカレンダーに登録する') : '') +
+      `${toggle('calendar', calOn, 'カレンダー登録')}</div>`,
   );
 
   const gh = card(
@@ -870,6 +881,9 @@ const FLASH = {
   deleted: 'テンプレートを削除しました。',
   testsent: '見本を送りました。届いた内容を確認してください。',
   testfail: '見本を送れませんでした。外部連携の設定を確認してください。',
+  cal_ok: 'まだ入っていなかったご予約を、カレンダーに登録しました。',
+  cal_none: 'カレンダーに入っていないご予約はありませんでした。',
+  cal_fail: 'カレンダーに登録できないご予約がありました。「最近の記録」の理由をご確認ください。',
   svc_on: 'オンにしました。',
   svc_off: 'オフにしました。',
   gasok: 'Apps Script（バージョン2）を確認できました。前日リマインドとカレンダー登録が使えます。',
@@ -884,6 +898,18 @@ const FLASH = {
   cancelled: 'キャンセルにしました。送る予定だったお知らせも止めました。',
   notfound: 'その予約は見つからないか、すでにキャンセル済みです。',
   ...Object.fromEntries(Object.entries(MAILFAIL).map(([k, v]) => [`mailfail_${k}`, v])),
+};
+
+const CAL_ACT = { cal_add: '登録', cal_del: '削除', sync: 'まとめて登録' };
+const CAL_REASON = {
+  permission: 'Apps Script にカレンダーの許可がありません',
+  html: 'Apps Script がエラー画面を返しました',
+  gas_check: 'Apps Script に接続できませんでした',
+  network: '返事がありませんでした',
+  script: 'Apps Script の中でエラー',
+  script_date: '日時の形式',
+  key: '合言葉が違います',
+  notfound: 'URLが見つかりません',
 };
 
 const SERVICES = ['proline', 'teacher_line', 'teacher_mail', 'customer_mail', 'calendar'];
@@ -1037,6 +1063,11 @@ export async function handleAdmin(request, env, path, fetcher) {
     const on = form.get('value') === 'on';
     await setSetting(db, `svc_${name}`, on ? '1' : '0');
     return go('/admin/integrations', on ? 'svc_on' : 'svc_off');
+  }
+  if (path === '/admin/calendar/sync') {
+    const before = (await bookingsWithoutCalendar(db, todayJst())).length;
+    const n = await syncCalendar(env, fetcher);
+    return go('/admin/integrations', before === 0 ? 'cal_none' : n === before ? 'cal_ok' : 'cal_fail');
   }
   if (path === '/admin/line/code') {
     await issueLinkCode(db);

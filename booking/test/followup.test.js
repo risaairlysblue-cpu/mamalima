@@ -152,3 +152,17 @@ test('新しい予約が入ると、カレンダーにも登録される（Apps 
   assert.equal(res.status, 200);
   assert.ok(gas.calls.some((c) => c.action === 'cal_add' && c.title === '【予約】マンツーマン単発レッスン 山田さま'));
 });
+
+test('カレンダー登録の失敗は、理由だけを記録する（お名前などは残さない）', async () => {
+  const DB = makeD1();
+  DB.raw.exec("INSERT INTO settings (key, value) VALUES ('gas_version', '2')");
+  addBooking(DB, { date: '2099-01-05' });
+  const fetcher = async (url, init = {}) => {
+    if (!init.method || init.method === 'GET') return Response.json({ ok: true, v: 2 });
+    return new Response('<html>Exception: You do not have permission to call CalendarApp</html>', { status: 200 });
+  };
+  assert.equal(await syncCalendar(envWith(DB), fetcher, NOW), 0);
+  const logs = DB.raw.prepare("SELECT action, ok, detail FROM integration_log WHERE service = 'calendar' ORDER BY id").all();
+  assert.deepEqual(logs.map((l) => [l.action, l.ok, l.detail]), [['cal_add', 0, 'permission'], ['sync', 0, '0/1']]);
+  assert.doesNotMatch(JSON.stringify(logs), /山田|example/);
+});

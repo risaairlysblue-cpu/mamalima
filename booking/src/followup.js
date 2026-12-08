@@ -6,6 +6,7 @@ import { menuById, todayJst } from './menus.js';
 import { jpDate } from './ui.js';
 import { gasCall, gasVersion } from './mail.js';
 import { getSetting, setSetting, bookingsWithoutCalendar, setCalendarId, getBooking } from './db.js';
+import { logIntegration } from './proline.js';
 
 const pad = (n) => String(n).padStart(2, '0');
 const isoJst = (date, min) => `${date}T${pad(Math.floor(min / 60))}:${pad(min % 60)}:00+09:00`;
@@ -87,10 +88,16 @@ export async function removeFromCalendar(env, fetcher, bookingId) {
 
 // 毎晩：登録できていない予約（バージョン2にする前の予約や、一時的な失敗）をまとめて登録する
 export async function syncCalendar(env, fetcher, now = new Date()) {
-  if (!env.DB || !(await calendarOn(env.DB)) || !(await followupReady(env, fetcher))) return 0;
+  if (!env.DB || !(await calendarOn(env.DB))) return 0;
+  if (!(await followupReady(env, fetcher))) {
+    await logIntegration(env.DB, 'calendar', 'sync', false, 'gas_check');
+    return 0;
+  }
   let n = 0;
-  for (const row of await bookingsWithoutCalendar(env.DB, todayJst(now))) {
+  const rows = await bookingsWithoutCalendar(env.DB, todayJst(now));
+  for (const row of rows) {
     if (await addToCalendar(env, fetcher, row)) n++;
   }
+  await logIntegration(env.DB, 'calendar', 'sync', n === rows.length, `${n}/${rows.length}`);
   return n;
 }

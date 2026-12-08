@@ -2,6 +2,8 @@
 // 必要な Secret：NOTIFY_MAIL_URL（Apps Script のウェブアプリURL + ?key=合言葉）
 // 講師へのお知らせのほか、バージョン2からはお客さまへの前日リマインドと Google カレンダー登録もここを通す。
 
+import { logIntegration } from './proline.js';
+
 // Apps Script のウェブアプリURL（…/exec）
 const EXEC_RE = /https:\/\/script\.google\.com\/(?:a\/macros\/[^/\s]+|macros)\/s\/[^/\s?]+\/exec/;
 const KEY_RE = /^[0-9a-fA-F]{32,}$/;
@@ -23,7 +25,16 @@ export const mailReady = (env) => !!mailUrl(env);
 export const mailMisconfigured = (env) => !!(env.NOTIFY_MAIL_URL && !mailUrl(env));
 
 // Apps Script にお願いを送って、結果と失敗の理由を返す（理由はお客さまの情報を含まない短い記号）
+// カレンダーの登録・削除は、成功・失敗と短い理由だけを「連携の記録」に残す（お名前や内容は残さない）
+const LOGGED = { cal_add: 'cal_add', cal_del: 'cal_del' };
 export async function gasCall(env, fetcher, payload) {
+  const r = await gasCallRaw(env, fetcher, payload);
+  const act = LOGGED[payload.action];
+  if (act && env.DB) await logIntegration(env.DB, 'calendar', act, r.ok, r.ok ? '' : r.detail || r.reason);
+  return r;
+}
+
+async function gasCallRaw(env, fetcher, payload) {
   if (!mailReady(env)) return { ok: false, reason: 'config' };
   let res;
   try {
@@ -39,18 +50,23 @@ export async function gasCall(env, fetcher, payload) {
     return { ok: false, reason: 'network' };
   }
   if (res.status === 404) return { ok: false, reason: 'notfound' };
-  if (!res.ok) return { ok: false, reason: 'http' };
+  if (!res.ok) return { ok: false, reason: 'http', detail: `http${res.status}` };
   let data = null;
+  let text = '';
   try {
-    data = JSON.parse(await res.text());
+    text = await res.text();
+    data = JSON.parse(text);
   } catch (e) {
-    console.log(`gas ${payload.action || 'notify'} failed: not json`);
-    return { ok: false, reason: 'html' };
+    // Apps Script のエラー画面（中身は残さず、権限の問題かどうかだけ見分ける）
+    const perm = /permission|authoriz|権限|承認/i.test(text);
+    console.log(`gas ${payload.action || 'notify'} failed: ${perm ? 'permission' : 'not json'}`);
+    return { ok: false, reason: 'html', detail: perm ? 'permission' : 'html' };
   }
   if (data && data.ok === true) return { ok: true, data };
   const reason = data && data.error === 'key' ? 'key' : 'script';
-  console.log(`gas ${payload.action || 'notify'} failed: ${reason}`);
-  return { ok: false, reason };
+  const detail = /^[a-z_]{1,20}$/.test(String((data && data.error) || '')) ? `script_${data.error}` : reason;
+  console.log(`gas ${payload.action || 'notify'} failed: ${detail}`);
+  return { ok: false, reason, detail };
 }
 
 // 講師へのお知らせメール
