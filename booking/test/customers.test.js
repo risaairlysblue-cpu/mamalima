@@ -19,7 +19,7 @@ const book = (t, { email = 'mama@example.com', slot = '2099-01-05|10:00〜10:30'
     new Request(`${ORIGIN}/lesson/free`, {
       method: 'POST',
       headers: { Origin: ORIGIN },
-      body: new URLSearchParams({ slot, lastName, firstName: '花子', email, tel: '090-1111-2222', childName, childBirth, memo: '', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID() }),
+      body: new URLSearchParams({ slot, lastName, firstName: '花子', email, tel: '090-1111-2222', childName, childBirth, memo: '', firstTime: 'yes', agree: 'yes', style: '対面', rid: crypto.randomUUID() }),
     }),
     t.env, {}, t.fetcher,
   );

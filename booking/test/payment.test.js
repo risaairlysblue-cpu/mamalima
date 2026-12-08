@@ -37,7 +37,7 @@ function setup({ bank = BANK, gas = 2 } = {}) {
 const book = (t, menu, extra = {}) => {
   const form = new URLSearchParams({
     slot: '2099-01-05|10:00〜11:30', lastName: '山田', firstName: '花子', email: 'mama@example.com', tel: '090-0000-0000',
-    childName: 'たろう', childAge: '7ヶ月', memo: '', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID(), ...extra,
+    childName: 'たろう', childAge: '7ヶ月', memo: '', firstTime: 'yes', agree: 'yes', style: '対面', rid: crypto.randomUUID(), ...extra,
   });
   return worker.fetch(new Request(`${ORIGIN}/lesson/${menu}`, { method: 'POST', body: form, headers: { Origin: ORIGIN } }), t.env, {}, t.fetcher);
 };

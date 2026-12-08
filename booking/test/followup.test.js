@@ -143,7 +143,7 @@ test('新しい予約が入ると、カレンダーにも登録される（Apps 
   const fetcher = async (url, init) => (String(url).startsWith(GAS) ? gas.fetcher(url, init) : new Response(JSON.stringify(calendar)));
   const form = new URLSearchParams({
     slot: '2099-01-05|10:00〜11:30', lastName: '山田', firstName: '花子', email: 'mama@example.com', tel: '090-0000-0000',
-    childName: 'たろう', childAge: '7ヶ月', memo: '', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID(),
+    childName: 'たろう', childAge: '7ヶ月', memo: '', firstTime: 'yes', agree: 'yes', style: '対面', rid: crypto.randomUUID(),
   });
   const res = await worker.fetch(
     new Request('https://booking.test/lesson/personal', { method: 'POST', body: form, headers: { Origin: 'https://booking.test' } }),

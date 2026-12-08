@@ -41,7 +41,7 @@ const post = (t, path, form = {}, headers = {}) =>
 const book = (t, { email = 'Mama@Example.com', slot = '2099-01-05|10:00〜10:30', childBirth = '2026-05-01' } = {}) =>
   post(t, '/lesson/free', {
     slot, lastName: '山田', firstName: '花子', email, tel: '090-0000-0000',
-    childName: 'たろう', childBirth, memo: '寝返りが片方だけ', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID(),
+    childName: 'たろう', childBirth, memo: '寝返りが片方だけ', firstTime: 'yes', agree: 'yes', style: '対面', rid: crypto.randomUUID(),
   });
 const row = (t) => t.DB.raw.prepare('SELECT * FROM bookings ORDER BY id DESC LIMIT 1').get();
 

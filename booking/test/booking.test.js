@@ -34,7 +34,7 @@ let n = 0;
 const rid = () => `00000000-0000-4000-8000-${String(++n).padStart(12, '0')}`;
 const person = (extra = {}) => ({
   lastName: '山田', firstName: '花子', email: 'hanako@example.com', tel: '090-1234-5678',
-  childName: 'たろう', childAge: '7ヶ月', memo: '', firstTime: 'yes', agree: 'yes', rid: rid(), ...extra,
+  childName: 'たろう', childAge: '7ヶ月', memo: '', firstTime: 'yes', agree: 'yes', style: '対面', rid: rid(), ...extra,
 });
 const count = (env) => env.DB.raw.prepare("SELECT COUNT(*) AS n FROM bookings WHERE status = 'confirmed'").get().n;
 const fullLabels = (html) => [...html.matchAll(/class="slot full"><input[^>]*value="[^|]*\|([^"]+)"/g)].map((m) => m[1]);

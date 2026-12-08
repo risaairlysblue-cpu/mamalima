@@ -1,6 +1,6 @@
 // メッセージテンプレート：差し込み項目・配信タイミング・最初から用意する文面
 
-import { menus, menuById, todayJst } from './menus.js';
+import { menus, menuById, todayJst, answerLines } from './menus.js';
 import { jpDate, LINE_URL, BASE_URL } from './ui.js';
 
 const yen = (n) => `${Number(n).toLocaleString('ja-JP')}円`;
@@ -106,12 +106,8 @@ const answersOf = (b) => {
 export function placeholderValues(b, { channel = 'mail', bank = '' } = {}) {
   const m = menuById(b.menu_id) || { name: b.menu_id };
   const answers = answersOf(b);
-  const extra = Object.entries(answers)
-    .map(([k, v]) => {
-      const q = (m.extraQuestions || []).find((x) => x.id === k);
-      return q ? `${q.label}：${v}` : '';
-    })
-    .filter(Boolean)
+  const extra = answerLines(m, answers)
+    .map((a) => `${a.label}：${a.value}`)
     .join('\n■ ');
   const monthly = m.transfer && m.transfer.monthly && answers[m.transfer.byAnswer] === m.transfer.monthly;
   return {

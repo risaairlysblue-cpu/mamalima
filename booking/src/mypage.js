@@ -4,7 +4,7 @@
 //  ・レッスンの3日前まで：日時の変更・キャンセルができる（入金済みのキャンセルは公式LINEで）
 // 電話番号・メール・ご相談の内容は、このページには表示しない（リンクが転送されても困らないように）。
 
-import { menuById, slotsFor, baseSeats, todayJst } from './menus.js';
+import { menuById, slotsFor, baseSeats, todayJst, answerLines } from './menus.js';
 import { loadEvents } from './events.js';
 import { getBooking, changeBookingSlot, cancelBooking, confirmedBookings, normEmail, recentFailures, recordFailure } from './db.js';
 import { hmacHex, sameText, readCookie, ipHash } from './auth.js';
@@ -170,11 +170,8 @@ function bookingPage(b, flash = '') {
   try {
     answers = JSON.parse(b.answers || '{}');
   } catch (e) {}
-  const extra = Object.entries(answers)
-    .map(([k, v]) => {
-      const q = (m.extraQuestions || []).find((x) => x.id === k);
-      return q ? `<li>${esc(q.label)}：${esc(v)}</li>` : '';
-    })
+  const extra = answerLines(m, answers)
+    .map((a) => `<li>${esc(a.label)}：${esc(a.value)}</li>`)
     .join('');
   const pay =
     b.amount > 0
@@ -202,7 +199,7 @@ function bookingPage(b, flash = '') {
     `<li><strong>${esc(m.name)}</strong></li>` +
     `<li>${esc(jpDate(b.date))} ${esc(b.time_label)}</li>` +
     (m.place ? `<li>${esc(m.place)}</li>` : '') +
-    `<li>${esc(b.last_name)} ${esc(b.first_name)} さま／お子さま ${esc(b.child_name)} さん</li>${extra}${pay}` +
+    `<li>${esc(b.last_name)} ${esc(b.first_name)} さま${b.child_name ? `／お子さま ${esc(b.child_name)} さん` : ''}</li>${extra}${pay}` +
     `<li>状態：<strong>${esc(statusText(b, today))}</strong></li></ul>` +
     (m.bring && b.status === 'confirmed' ? `<p>${esc(m.bring)}</p>` : '') +
     `</div>${actions}` +

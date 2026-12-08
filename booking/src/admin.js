@@ -143,7 +143,7 @@ function bookingCard(b, dl) {
     `<span>${line ? `<span class="tag">${line}</span> ` : ''}${cancelled ? '<span class="tag">キャンセル済み</span>' : ''}</span>` +
     `</div><dl>` +
     `<dt>お名前</dt><dd>${esc(b.last_name)} ${esc(b.first_name)} さま</dd>` +
-    `<dt>お子さま</dt><dd>${esc(b.child_name)}（${esc(b.child_age)}）</dd>` +
+    (b.child_name ? `<dt>お子さま</dt><dd>${esc(b.child_name)}（${esc(b.child_age)}）</dd>` : '') +
     `<dt>ご利用</dt><dd>${b.first_time === 'yes' ? '初めて' : '2回目以降'}</dd>` +
     `<dt>電話番号</dt><dd><a href="tel:${esc(b.tel)}">${esc(b.tel)}</a></dd>` +
     `<dt>メール</dt><dd><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></dd>` +

@@ -4,7 +4,7 @@
 // ・予約は Cloudflare D1 に保存（db.js）。管理画面は「/admin」（admin.js）
 // ・予約の受付は、管理画面で「受付を開始」にしたときだけ行う
 
-import { menus, menuById, slotsFor, baseSeats, todayJst, fallbackEvents, CALENDAR_URL } from './menus.js';
+import { menus, menuById, slotsFor, baseSeats, todayJst, fallbackEvents, CALENDAR_URL, answerLines } from './menus.js';
 import { isAccepting, confirmedBookings, insertBooking, findByRequestId, deleteExpired } from './db.js';
 import { handleAdmin } from './admin.js';
 import { handleWebhook, notifyAdmin } from './line.js';
@@ -61,16 +61,22 @@ function formFields(m, v, accepting) {
   const radio = (name, value, text) =>
     `<label class="radio"><input type="radio" name="${esc(name)}" value="${esc(value)}"${v && v[name] === value ? ' checked' : ''}${req}${dis}>${esc(text)}</label>`;
   const extra = (m.extraQuestions || [])
-    .map((q) => `<fieldset><legend>${esc(q.label)}</legend>${q.options.map((o) => radio(q.id, o, o)).join('')}</fieldset>`)
+    .map((q) =>
+      q.type === 'text'
+        ? `<label for="q-${esc(q.id)}">${esc(q.label)}</label><textarea id="q-${esc(q.id)}" name="${esc(q.id)}" rows="3" maxlength="${q.max || 300}" placeholder="${esc(q.placeholder || '')}"${req}${dis}>${field(v, q.id)}</textarea>`
+        : `<fieldset><legend>${esc(q.label)}</legend>${q.options.map((o) => radio(q.id, o, o)).join('')}</fieldset>`,
+    )
     .join('');
   return (
     `<div class="names"><div><label for="ln">姓</label><input id="ln" name="lastName" maxlength="30" autocomplete="family-name" value="${field(v, 'lastName')}"${req}${dis}></div>` +
     `<div><label for="fn">名</label><input id="fn" name="firstName" maxlength="30" autocomplete="given-name" value="${field(v, 'firstName')}"${req}${dis}></div></div>` +
     `<label for="em">メールアドレス</label><input id="em" name="email" type="email" maxlength="120" autocomplete="email" value="${field(v, 'email')}"${req}${dis}>` +
     `<label for="tel">電話番号</label><input id="tel" name="tel" type="tel" maxlength="20" autocomplete="tel" inputmode="tel" value="${field(v, 'tel')}"${req}${dis}>` +
-    `<label for="kn">お子さまのお名前</label><input id="kn" name="childName" maxlength="30" value="${field(v, 'childName')}"${req}${dis}>` +
-    `<label for="birth">お子さまの生年月日</label><input id="birth" name="childBirth" type="date" min="${addYears(todayJst(), -12)}" max="${todayJst()}" value="${field(v, 'childBirth')}"${req}${dis}>` +
-    `<label for="memo">いま気になっていること（任意）</label><textarea id="memo" name="memo" rows="4" maxlength="1000" placeholder="例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など"${dis}>${field(v, 'memo')}</textarea>` +
+    (m.adult
+      ? ''
+      : `<label for="kn">お子さまのお名前</label><input id="kn" name="childName" maxlength="30" value="${field(v, 'childName')}"${req}${dis}>` +
+        `<label for="birth">お子さまの生年月日</label><input id="birth" name="childBirth" type="date" min="${addYears(todayJst(), -12)}" max="${todayJst()}" value="${field(v, 'childBirth')}"${req}${dis}>`) +
+    `<label for="memo">${esc(m.memoLabel || 'いま気になっていること（任意）')}</label><textarea id="memo" name="memo" rows="4" maxlength="1000" placeholder="${esc(m.memoPlaceholder || '例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など')}"${dis}>${field(v, 'memo')}</textarea>` +
     extra +
     `<fieldset><legend>MamaLimaのご利用は初めてですか？</legend>${radio('firstTime', 'yes', 'はい、初めてです')}${radio('firstTime', 'no', 'いいえ、2回目以降です')}</fieldset>` +
     `<label class="radio agree"><input type="checkbox" name="agree" value="yes"${v && v.agree ? ' checked' : ''}${req}${dis}><span><a href="${PRIVACY_URL}" target="_blank" rel="noopener">プライバシーポリシー</a>に同意して申し込みます</span></label>` +
@@ -106,11 +112,8 @@ function notFound() {
 }
 
 function donePage(m, b, { mailGuide = false, lineCode = null, manage = null } = {}) {
-  const extra = Object.entries(b.answers || {})
-    .map(([k, val]) => {
-      const q = (m.extraQuestions || []).find((x) => x.id === k);
-      return q ? `<li>${esc(q.label)}：${esc(val)}</li>` : '';
-    })
+  const extra = answerLines(m, b.answers)
+    .map((a) => `<li>${esc(a.label)}：${esc(a.value)}</li>`)
     .join('');
   const body =
     `<h1>ご予約ありがとうございます</h1>` +
@@ -152,15 +155,23 @@ export function readForm(form, m) {
   if (!v.lastName || !v.firstName || v.lastName.length > 30 || v.firstName.length > 30) errors.push('お名前');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || v.email.length > 120) errors.push('メールアドレス');
   if (!/^[0-9０-９+\-－ー() ]{10,20}$/.test(v.tel)) errors.push('電話番号');
-  if (!v.childName || v.childName.length > 30) errors.push('お子さまのお名前');
+  if (m.adult) {
+    // 大人向けの講座：お子さまの情報は預からない
+    v.childName = '';
+    v.childAge = '';
+    v.childBirth = '';
+  } else if (!v.childName || v.childName.length > 30) errors.push('お子さまのお名前');
   // 生年月日から月齢を出す（以前のページから送られた月齢だけの申し込みも受け付ける）
-  if (v.childBirth) {
+  if (m.adult) {
+    // なにもしない
+  } else if (v.childBirth) {
     if (validBirth(v.childBirth, todayJst())) v.childAge = ageText(v.childBirth, todayJst());
     else errors.push('お子さまの生年月日');
   } else if (!v.childAge || v.childAge.length > 20) errors.push('お子さまの生年月日');
-  if (v.memo.length > 1000) errors.push('いま気になっていること（1000文字まで）');
+  if (v.memo.length > 1000) errors.push(`${(m.memoLabel || 'いま気になっていること').replace(/（任意）$/, '')}（1000文字まで）`);
   for (const q of m.extraQuestions || []) {
-    if (!q.options.includes(v[q.id])) errors.push(q.label);
+    const ok = q.type === 'text' ? v[q.id].length > 0 && v[q.id].length <= (q.max || 300) : q.options.includes(v[q.id]);
+    if (!ok) errors.push(q.label);
     else v.answers[q.id] = v[q.id];
   }
   if (v.firstTime !== 'yes' && v.firstTime !== 'no') errors.push('ご利用は初めてかどうか');
@@ -171,15 +182,12 @@ export function readForm(form, m) {
 
 // 講師への通知文（電話番号・メール・相談内容は送らず、詳細は管理画面で確認する）
 export function notifyText(m, b, origin) {
-  const extra = Object.entries(b.answers || {})
-    .map(([k, val]) => {
-      const q = (m.extraQuestions || []).find((x) => x.id === k);
-      return q ? `\n${q.label}：${val}` : '';
-    })
+  const extra = answerLines(m, b.answers)
+    .map((a) => `\n${a.label}：${a.value}`)
     .join('');
   return (
     `【新しいご予約】\n${jpDate(b.date)} ${b.time}\n${m.name}\n` +
-    `${b.lastName} ${b.firstName} さま（お子さま ${b.childAge}・${b.firstTime === 'yes' ? '初めて' : '2回目以降'}）${extra}\n\n` +
+    `${b.lastName} ${b.firstName} さま（${b.childAge ? `お子さま ${b.childAge}・` : ''}${b.firstTime === 'yes' ? '初めて' : '2回目以降'}）${extra}\n\n` +
     `詳しくは管理画面でご確認ください。\n${origin}/admin`
   );
 }
@@ -199,9 +207,10 @@ export function mailContent(m, b, origin) {
       `新しいご予約が入りました。\n\n` +
       `■ レッスン：${m.name}\n■ 日時：${jpDate(b.date)} ${b.time}\n\n` +
       `お名前：${b.lastName} ${b.firstName} さま\nメール：${b.email}\n電話番号：${b.tel}\n` +
-      `お子さま：${b.childName}（${b.childAge}）\nご利用：${b.firstTime === 'yes' ? '初めて' : '2回目以降'}\n` +
+      (b.childName ? `お子さま：${b.childName}（${b.childAge}）\n` : '') +
+      `ご利用：${b.firstTime === 'yes' ? '初めて' : '2回目以降'}\n` +
       extra +
-      `いま気になっていること：${b.memo || '（なし）'}\n\n` +
+      `${(m.memoLabel || 'いま気になっていること').replace(/（任意）$/, '')}：${b.memo || '（なし）'}\n\n` +
       `このメールに返信すると、${b.lastName}さまへの返信になります。\n` +
       `キャンセルは管理画面から：${origin}/admin\n`,
   };

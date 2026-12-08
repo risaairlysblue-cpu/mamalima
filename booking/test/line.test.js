@@ -77,7 +77,7 @@ test('予約が入ると講師のLINEに通知（電話・メール・相談内�
   t.env.DB.raw.exec("INSERT INTO settings (key, value) VALUES ('line_notify_to', 'U-risa')");
   const form = {
     slot: '2099-01-05|10:30〜11:00', lastName: '山田', firstName: '花子', email: 'hanako@example.com', tel: '090-1234-5678',
-    childName: 'たろう', childAge: '7ヶ月', memo: 'ひみつの相談', firstTime: 'yes', agree: 'yes', rid: '00000000-0000-4000-8000-000000000001',
+    childName: 'たろう', childAge: '7ヶ月', memo: 'ひみつの相談', firstTime: 'yes', agree: 'yes', style: '対面', rid: '00000000-0000-4000-8000-000000000001',
   };
   const res = await worker.fetch(new Request(ORIGIN + '/lesson/free', { method: 'POST', body: new URLSearchParams(form), headers: { Origin: ORIGIN } }), t.env, {}, t.fetcher);
   assert.equal(res.status, 200);
@@ -99,7 +99,7 @@ test('LINEへの通知に失敗しても予約は完了する', async () => {
     if (String(url).startsWith('https://api.line.me/')) throw new Error('down');
     return new Response(JSON.stringify(calendar));
   };
-  const form = { slot: '2099-01-05|10:00〜10:30', lastName: 'a', firstName: 'b', email: 'a@b.cd', tel: '0901234567', childName: 'c', childAge: '1ヶ月', firstTime: 'no', agree: 'yes', rid: '00000000-0000-4000-8000-000000000002' };
+  const form = { slot: '2099-01-05|10:00〜10:30', lastName: 'a', firstName: 'b', email: 'a@b.cd', tel: '0901234567', childName: 'c', childAge: '1ヶ月', firstTime: 'no', agree: 'yes', style: '対面', rid: '00000000-0000-4000-8000-000000000002' };
   const res = await worker.fetch(new Request(ORIGIN + '/lesson/free', { method: 'POST', body: new URLSearchParams(form), headers: { Origin: ORIGIN } }), t.env, {}, broken);
   assert.equal(res.status, 200);
   assert.ok((await res.text()).includes('ご予約ありがとうございます'));
@@ -138,7 +138,7 @@ test('予約が入ると Gmail にも通知（連絡先・相談内容入り、�
   };
   const form = {
     slot: '2099-01-05|11:00〜11:30', lastName: '山田', firstName: '花子', email: 'hanako@example.com', tel: '090-1234-5678',
-    childName: 'たろう', childAge: '7ヶ月', memo: '片足ハイハイ', firstTime: 'yes', agree: 'yes', rid: '00000000-0000-4000-8000-000000000009',
+    childName: 'たろう', childAge: '7ヶ月', memo: '片足ハイハイ', firstTime: 'yes', agree: 'yes', style: '対面', rid: '00000000-0000-4000-8000-000000000009',
   };
   const res = await worker.fetch(new Request(ORIGIN + '/lesson/free', { method: 'POST', body: new URLSearchParams(form), headers: { Origin: ORIGIN } }), t.env, {}, fetcher);
   assert.equal(res.status, 200);

@@ -40,6 +40,13 @@ export const menus = [
     minutes: 90,
     payNote: 'お支払いは銀行振込です。振込先は、ご予約のあとにご案内します。',
     transfer: { amount: 12000 },
+    extraQuestions: [
+      {
+        id: 'style',
+        label: '受講のしかた',
+        options: ['対面', 'オンライン（Zoom）'],
+      },
+    ],
   },
   {
     id: 'photo',
@@ -72,6 +79,11 @@ export const menus = [
     payNote: 'お支払いは銀行振込です。振込先は、ご予約のあとにご案内します。',
     extraQuestions: [
       {
+        id: 'style',
+        label: '受講のしかた',
+        options: ['対面', 'オンライン（Zoom）'],
+      },
+      {
         id: 'plan',
         label: 'お支払い方法',
         options: ['月々のお支払い（30,000円×3回）', '一括払い（90,000円）'],
@@ -97,6 +109,31 @@ export const menus = [
     price: '34,100円（税込）',
     duration: '日程はキット郵送のため1〜2週間先でご予約ください',
     calendar: (e) => e.kind === 'aroma',
+    adult: true, // 大人向けの講座：お子さまのお名前・生年月日は聞かない
+    memoLabel: 'ご質問・ご要望（任意）',
+    memoPlaceholder: '気になっていることがあれば、なんでもどうぞ',
+    payNote: 'お支払いは銀行振込です。振込先は、ご予約のあとにご案内します。オンライン受講の場合の教材等の送料は、別途ご案内します。',
+    transfer: { amount: 34100 },
+    extraQuestions: [
+      {
+        id: 'format',
+        label: '受講の形式',
+        options: ['オンライン（1日で受講）', 'オンライン（2日に分けて受講）', '対面を希望・相談したい'],
+      },
+      {
+        id: 'oil',
+        label: 'エッセンシャルオイルをお持ちですか',
+        options: ['持っている', '持っていない（サンプル購入を希望）', '持っていない（相談したい）'],
+      },
+      {
+        id: 'address',
+        label: 'キットの郵送先ご住所',
+        type: 'text',
+        max: 200,
+        placeholder: '〒000-0000 ○○県○○市…（スターターキットをお送りします）',
+        private: true, // 講師だけが見る（LINEの通知・お客さまの確認ページ・お知らせには出さない）
+      },
+    ],
   },
 ];
 
@@ -111,6 +148,16 @@ const toMin = (hm) => {
 const toHm = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:${String(min % 60).padStart(2, '0')}`;
 
 // '10:00〜11:30' → { start: 600, end: 690 }（読めなければ null）
+// お客さまに見せてよい追加の質問の答え（住所など private の項目は除く）
+export function answerLines(m, answers, { includePrivate = false } = {}) {
+  return Object.entries(answers || {})
+    .map(([k, v]) => {
+      const q = ((m && m.extraQuestions) || []).find((x) => x.id === k);
+      return q && (includePrivate || !q.private) ? { label: q.label, value: v } : null;
+    })
+    .filter(Boolean);
+}
+
 export function parseRange(label) {
   const m = String(label).match(/(\d{1,2}:\d{2})\s*[〜~～-]\s*(\d{1,2}:\d{2})/);
   return m ? { start: toMin(m[1]), end: toMin(m[2]) } : null;

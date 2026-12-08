@@ -50,7 +50,7 @@ export function calendarEvent(m, row) {
     description:
       `${m.name}\n${jpDate(row.date)} ${row.time_label}\n\n` +
       `お名前：${row.last_name} ${row.first_name} さま\n` +
-      `お子さま：${row.child_name}（${row.child_age}）\n` +
+      (row.child_name ? `お子さま：${row.child_name}（${row.child_age}）\n` : '') +
       `ご利用：${row.first_time === 'yes' ? '初めて' : '2回目以降'}\n` +
       `電話番号：${row.tel}\nメール：${row.email}\n` +
       extraLines(m, row) +

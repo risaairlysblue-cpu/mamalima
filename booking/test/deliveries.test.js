@@ -41,7 +41,7 @@ function setup({ proline = true, plReply = { status: '200', message: 'success' }
 const book = (t, menu = 'free', { cookie = '', email = 'mama@example.com', slot = '2099-01-05|10:00〜10:30' } = {}) => {
   const form = new URLSearchParams({
     slot, lastName: '山田', firstName: '花子', email, tel: '090-0000-0000',
-    childName: 'たろう', childAge: '7ヶ月', memo: '寝返りが片方だけ', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID(),
+    childName: 'たろう', childAge: '7ヶ月', memo: '寝返りが片方だけ', firstTime: 'yes', agree: 'yes', style: '対面', rid: crypto.randomUUID(),
   });
   const headers = { Origin: ORIGIN, ...(cookie ? { Cookie: cookie } : {}) };
   return worker.fetch(new Request(`${ORIGIN}/lesson/${menu}`, { method: 'POST', body: form, headers }), t.env, {}, t.fetcher);
