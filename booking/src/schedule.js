@@ -19,6 +19,7 @@ export const KINDS = {
   nukumori: { label: 'ぬくもり発達相談会', defaults: { title: '地域子育て支援「ぬくもり」発達相談会', time: '10:30〜12:00', place: '', price: 1000, capacity: 4, remaining: 4, applyUrl: 'nukumori.html#apply', applyLabel: 'このイベントに申し込む →', lineUrl: LINE } },
   aroma: { label: 'アロマ認定講師講座', defaults: { title: 'ベビー・キッズアロマ認定講師講座', time: 'AM 10:00〜12:00', price: 34100, applyUrl: 'aroma.html#form', applyLabel: 'この日を予約する →' } },
   school: { label: '出張レッスン', defaults: { title: '幼稚園出張レッスン', time: 'AM' } },
+  seminar: { label: 'オンラインセミナー', defaults: { title: '子育ての土台づくりセミナー', time: '21:00〜22:30', place: 'オンライン（Zoom）', price: 0, note: '無料・顔出しなし／0〜3歳のお子さんのママ向け' } },
   collab: { label: 'コラボ・イベント', defaults: { title: '', time: '10:00〜11:30', place: '', price: null, note: '' } },
 };
 

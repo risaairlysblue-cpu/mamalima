@@ -104,6 +104,21 @@ export const menus = [
     transfer: { amount: 3000 },
   },
   {
+    id: 'seminar',
+    name: '子育ての土台づくりセミナー',
+    price: '無料',
+    duration: '90分',
+    place: 'オンライン（Zoom・顔出しなしで大丈夫です）',
+    note: '対象：0〜3歳のお子さんのママ。2回とも同じ内容です。ZoomのURLは、開始1時間前にLINE（LINEとつながっていない方はメール）でお送りします。',
+    payNote: '参加費は無料です。',
+    calendar: (e) => e.kind === 'seminar',
+    seated: true,
+    unlimited: true, // 定員なし
+    noCalendar: true, // 参加者ごとにGoogleカレンダーへは登録しない（同じ時間に何件も並ぶため）
+    memoLabel: 'セミナーで聞いてみたいこと（任意）',
+    memoPlaceholder: '例：寝返りの練習はしたほうがいい？ など',
+  },
+  {
     id: 'aroma',
     name: 'ベビー・キッズアロマ認定講師講座',
     price: '34,100円（税込）',
@@ -188,10 +203,14 @@ const isTeacherBooking = (b) => !(menuById(b.menuId) || {}).seated;
 
 // 定員制の予定の、もとの席数（カレンダーの残席 → カレンダーの定員 → レッスンの定員）
 export function baseSeats(menu, e) {
+  if (menu.unlimited) return UNLIMITED;
   if (typeof e.remaining === 'number') return e.remaining;
   if (typeof e.capacity === 'number') return e.capacity;
   return menu.seats || 1;
 }
+
+// 定員なし（数えきれないほど大きな数）
+export const UNLIMITED = 1000000;
 
 // レッスンの日程（明日以降）をカレンダーから作る
 // bookings: この予約システムに入っている確定済みの予約 [{ menuId, date, time: '10:30〜11:00' }]
@@ -228,7 +247,7 @@ export function slotsFor(menu, today = todayJst(), list = fallbackEvents, bookin
           const r = parseRange(t.label) || { start: 0, end: 0 };
           return { ...t, start: r.start, end: r.end };
         });
-      return { date: e.date, remaining, seats: menu.seated ? baseSeats(menu, e) : null, times };
+      return { date: e.date, remaining, seats: menu.seated && !menu.unlimited ? baseSeats(menu, e) : null, times };
     })
     .filter((s) => s.times.length);
 }

@@ -3,12 +3,12 @@
 // ・メニュー：予約一覧／顧客／売上／日程／配信予約／テンプレート／外部連携／基本設定
 
 import { menus, menuById, todayJst } from './menus.js';
-import { bookingsWithoutCalendar, getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
+import { getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
 import { esc, jpDate, page, sameOrigin } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
-import { followupReady, lastKnownGasVersion, removeFromCalendar, syncCalendar } from './followup.js';
+import { followupReady, lastKnownGasVersion, removeFromCalendar, syncCalendar, calendarPending } from './followup.js';
 import { prolineReady, prolineMisconfigured, prolineField, recentLogs, sendProlineText, UID_RE } from './proline.js';
 import { yen, getBankInfo, setPaid } from './payment.js';
 import { TIMINGS, CHANNELS, CONDS, PLACEHOLDERS, timingText, render, placeholderValues, sampleBooking } from './templates.js';
@@ -519,7 +519,7 @@ async function integrationsPage(env, flash) {
         );
 
   const calOn = await svcEnabled(db, 'calendar');
-  const calMissing = (await bookingsWithoutCalendar(db, todayJst())).length;
+  const calMissing = (await calendarPending(db, todayJst())).length;
   const calLogs = await recentLogs(db, 'calendar', 5);
   const calLogHtml = calLogs.length
     ? `<p class="small" style="margin:8px 0 0">最近の記録：<br>${calLogs
@@ -1065,7 +1065,7 @@ export async function handleAdmin(request, env, path, fetcher) {
     return go('/admin/integrations', on ? 'svc_on' : 'svc_off');
   }
   if (path === '/admin/calendar/sync') {
-    const before = (await bookingsWithoutCalendar(db, todayJst())).length;
+    const before = (await calendarPending(db, todayJst())).length;
     const n = await syncCalendar(env, fetcher);
     return go('/admin/integrations', before === 0 ? 'cal_none' : n === before ? 'cal_ok' : 'cal_fail');
   }

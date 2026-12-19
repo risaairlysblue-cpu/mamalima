@@ -60,7 +60,7 @@ export function calendarEvent(m, row) {
 
 export async function addToCalendar(env, fetcher, row) {
   const m = menuById(row.menu_id);
-  if (!m || row.cal_event_id) return false;
+  if (!m || m.noCalendar || row.cal_event_id) return false;
   const r = await gasCall(env, fetcher, { action: 'cal_add', ...calendarEvent(m, row) });
   if (!r.ok || !r.data.id) return false;
   await setCalendarId(env.DB, row.id, String(r.data.id));
@@ -86,6 +86,11 @@ export async function removeFromCalendar(env, fetcher, bookingId) {
   return r.ok;
 }
 
+// カレンダーに入れる予定なのに、まだ入っていない予約（セミナーなど、カレンダーに入れないメニューは除く）
+export async function calendarPending(db, today) {
+  return (await bookingsWithoutCalendar(db, today)).filter((r) => !(menuById(r.menu_id) || {}).noCalendar);
+}
+
 // 毎晩：登録できていない予約（バージョン2にする前の予約や、一時的な失敗）をまとめて登録する
 export async function syncCalendar(env, fetcher, now = new Date()) {
   if (!env.DB || !(await calendarOn(env.DB))) return 0;
@@ -94,7 +99,7 @@ export async function syncCalendar(env, fetcher, now = new Date()) {
     return 0;
   }
   let n = 0;
-  const rows = await bookingsWithoutCalendar(env.DB, todayJst(now));
+  const rows = await calendarPending(env.DB, todayJst(now));
   for (const row of rows) {
     if (await addToCalendar(env, fetcher, row)) n++;
   }
