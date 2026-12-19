@@ -115,6 +115,10 @@ export const menus = [
     seated: true,
     unlimited: true, // 定員なし
     noCalendar: true, // 参加者ごとにGoogleカレンダーへは登録しない（同じ時間に何件も並ぶため）
+    // 気軽に申し込めるよう、お名前はニックネーム1つだけ・電話番号とお子さまのお名前はなし（月齢のため生年月日は伺う）
+    nickname: true,
+    noTel: true,
+    noChildName: true,
     memoLabel: 'セミナーで聞いてみたいこと（任意）',
     memoPlaceholder: '例：寝返りの練習はしたほうがいい？ など',
   },

@@ -1,7 +1,7 @@
 // メッセージテンプレート：差し込み項目・配信タイミング・最初から用意する文面
 
 import { menus, menuById, todayJst, answerLines } from './menus.js';
-import { jpDate, LINE_URL, BASE_URL } from './ui.js';
+import { jpDate, LINE_URL, BASE_URL, personName } from './ui.js';
 
 const yen = (n) => `${Number(n).toLocaleString('ja-JP')}円`;
 
@@ -111,7 +111,7 @@ export function placeholderValues(b, { channel = 'mail', bank = '' } = {}) {
     .join('\n■ ');
   const monthly = m.transfer && m.transfer.monthly && answers[m.transfer.byAnswer] === m.transfer.monthly;
   return {
-    保護者氏名: `${b.last_name || ''} ${b.first_name || ''}`.trim(),
+    保護者氏名: personName(b.last_name, b.first_name),
     お子さまの名前: b.child_name || '',
     レッスン名: m.name || '',
     開催日: b.date ? jpDate(b.date) : '',

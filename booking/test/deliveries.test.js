@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../src/index.js';
-import { processDue, scheduleAll, scheduleBooking } from '../src/deliveries.js';
+import { processDue, scheduleAll, scheduleBooking, ensureTemplates } from '../src/deliveries.js';
 import { sendTime, render, timingText } from '../src/templates.js';
 import { makeSession, COOKIE } from '../src/auth.js';
 import { makeD1 } from './d1.js';
@@ -295,4 +295,65 @@ test('scheduleBooking：振込のないレッスンには振込のテンプレ�
   await scheduleBooking(t.DB, row(t).id);
   const keys = t.DB.raw.prepare('SELECT t.key FROM deliveries d JOIN templates t ON t.id = d.template_id').all().map((r) => r.key);
   assert.deepEqual(keys, ['remind_day_before']);
+});
+
+// ---- 番号なしでつながる（予約した画面で、届いたLINEのリンクを開く） ----
+
+const lkCookie = (res) => {
+  const m = String(res.headers.get('Set-Cookie') || '').match(/mlb_lk=([0-9a-f]{32});[^,]*Path=\/line\/link;[^,]*HttpOnly; Secure/);
+  return m ? `mlb_lk=${m[1]}` : null;
+};
+const openLink = (t, token, cookie) => worker.fetch(new Request(`${ORIGIN}/line/link/${token}`, { headers: cookie ? { Cookie: cookie } : {} }), t.env, {}, t.fetcher);
+
+test('予約した画面で届いたLINEのリンクを開くと、番号なしでつながり、確定のお知らせがLINEにも届く', async () => {
+  const t = setup();
+  await ensureTemplates(t.DB);
+  t.DB.raw.exec("UPDATE templates SET enabled = 1 WHERE key = 'booking_done'");
+  const res = await book(t, 'free', { cookie: 'mlb_pl=ktbdzw' });
+  const cookie = lkCookie(res);
+  assert.ok(cookie, 'done page sets the secret cookie');
+  const html = await res.text();
+  const b = row(t);
+  assert.match(html, new RegExp(`<strong>${b.line_code}</strong>`)); // 念のため番号も出す
+  // つながる前は、確定のお知らせはメールで届く
+  assert.equal(t.mails.filter((m) => m.action === 'remind').length, 1);
+  assert.equal(t.lines.length, 1); // LINEには確認のリンクだけ
+  assert.doesNotMatch(t.lines[0].text, new RegExp(cookie.slice(7))); // 合言葉はLINEに書かない
+
+  const page = await openLink(t, b.line_token, cookie);
+  assert.match(await page.text(), /設定ができました/);
+  assert.equal(row(t).line_uid, 'ktbdzw');
+  assert.equal(row(t).line_secret, null);
+  // 確定のお知らせがLINEにも1回だけ届く
+  assert.equal(t.lines.length, 2);
+  assert.match(t.lines[1].text, /山田/);
+  const d = t.DB.raw.prepare("SELECT d.channel FROM deliveries d JOIN templates t ON t.id = d.template_id WHERE t.key = 'booking_done'").get();
+  assert.equal(d.channel, 'mail+line');
+  // もう一度開いても、二重には届かない
+  assert.equal((await openLink(t, b.line_token, cookie)).status, 404);
+  assert.equal(t.lines.length, 2);
+  // 管理画面では「メール・LINE」と表示
+  assert.match(await (await admin(t, '/admin/deliveries?view=sent')).text(), /メール・LINE/);
+});
+
+test('転送されたリンク：合言葉のない画面・違う合言葉では、番号を聞く（つながらない）', async () => {
+  const t = setup();
+  await book(t, 'free', { cookie: 'mlb_pl=ktbdzw' });
+  const b = row(t);
+  assert.match(await (await openLink(t, b.line_token)).text(), /4けたの番号/);
+  assert.match(await (await openLink(t, b.line_token, `mlb_lk=${'0'.repeat(32)}`)).text(), /4けたの番号/);
+  assert.equal(row(t).line_uid, null);
+  // 番号ではこれまでどおりつながる
+  assert.match(await (await linkPage(t, b.line_token, b.line_code)).text(), /設定ができました/);
+  assert.equal(row(t).line_uid, 'ktbdzw');
+});
+
+test('別の予約の合言葉では、つながらない', async () => {
+  const t = setup();
+  const first = await book(t, 'free', { cookie: 'mlb_pl=ktbdzw' });
+  const cookieA = lkCookie(first);
+  await book(t, 'free', { cookie: 'mlb_pl=zzzzzz', email: 'other@example.com', slot: '2099-01-05|13:00〜13:30' });
+  const b = row(t);
+  assert.match(await (await openLink(t, b.line_token, cookieA)).text(), /4けたの番号/);
+  assert.equal(row(t).line_uid, null);
 });

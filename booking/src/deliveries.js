@@ -271,3 +271,36 @@ export async function listDeliveries(db, view, limit = 100) {
     .all();
   return results;
 }
+
+// LINEとの紐付けが済んだとき：予約直後のお知らせ（「ご予約が確定しました」など）を、LINEにもお届けする
+//  ・メールで送り済みのもの → LINEにも1回だけ送る（channel を 'mail+line' にして二度送らない）
+//  ・メールが使えず送れなかったもの → 送り直す（LINEで届く）
+export async function resendAfterLink(env, fetcher, bookingId, now = new Date()) {
+  const db = env.DB;
+  const b = await getBooking(db, bookingId);
+  if (!b || b.status !== 'confirmed' || !b.line_uid) return { sent: 0 };
+  const { results } = await db
+    .prepare(
+      "SELECT d.* FROM deliveries d JOIN templates t ON t.id = d.template_id WHERE d.booking_id = ?1 AND t.timing = 'after_booking' AND t.enabled = 1 AND t.channel != 'mail'",
+    )
+    .bind(b.id)
+    .all();
+  let sent = 0;
+  for (const d of results) {
+    const t = await getTemplate(db, d.template_id);
+    if (!t) continue;
+    if (d.status === 'sent' && d.channel === 'mail') {
+      if (!(await chooseChannel(env, t, b, now)).includes('line')) continue;
+      const res = await db.prepare("UPDATE deliveries SET channel = 'mail+line' WHERE id = ?1 AND channel = 'mail'").bind(d.id).run();
+      if ((res.meta && res.meta.changes) !== 1) continue;
+      const r = await sendBy(env, fetcher, 'line', t, b);
+      if (r.ok) sent++;
+      else await db.prepare("UPDATE deliveries SET channel = 'mail' WHERE id = ?1").bind(d.id).run();
+    } else if (['failed', 'skipped'].includes(d.status) && ['mail_off', 'gas', 'noemail', 'noline'].includes(d.error)) {
+      await db.prepare("UPDATE deliveries SET status = 'scheduled', attempts = 0, error = NULL, send_at = ?2 WHERE id = ?1").bind(d.id, now.toISOString()).run();
+      const r = await processDue(env, fetcher, now, { bookingId: b.id });
+      sent += r.sent;
+    }
+  }
+  return { sent };
+}

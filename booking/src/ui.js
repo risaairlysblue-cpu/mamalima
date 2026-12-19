@@ -101,3 +101,8 @@ export function page(title, body, { status = 200, wide = false, headers = {} } =
     },
   });
 }
+
+// お名前の表示（ニックネームだけの申し込みでは名が空なので、余分な空白を入れない）
+export function personName(last, first) {
+  return [last, first].map((x) => String(x || '').trim()).filter(Boolean).join(' ');
+}

@@ -8,7 +8,7 @@ import { menuById, slotsFor, baseSeats, todayJst, answerLines } from './menus.js
 import { loadEvents } from './events.js';
 import { getBooking, changeBookingSlot, cancelBooking, confirmedBookings, normEmail, recentFailures, recordFailure } from './db.js';
 import { hmacHex, sameText, readCookie, ipHash } from './auth.js';
-import { esc, jpDate, page, sameOrigin, LINE_URL } from './ui.js';
+import { esc, jpDate, page, sameOrigin, LINE_URL, personName } from './ui.js';
 import { gasCall, sendMail } from './mail.js';
 import { notifyAdmin } from './line.js';
 import { addBookingToCalendar, removeFromCalendar, lastKnownGasVersion } from './followup.js';
@@ -199,7 +199,7 @@ function bookingPage(b, flash = '') {
     `<li><strong>${esc(m.name)}</strong></li>` +
     `<li>${esc(jpDate(b.date))} ${esc(b.time_label)}</li>` +
     (m.place ? `<li>${esc(m.place)}</li>` : '') +
-    `<li>${esc(b.last_name)} ${esc(b.first_name)} さま${b.child_name ? `／お子さま ${esc(b.child_name)} さん` : ''}</li>${extra}${pay}` +
+    `<li>${esc(personName(b.last_name, b.first_name))} さま${b.child_name ? `／お子さま ${esc(b.child_name)} さん` : ''}</li>${extra}${pay}` +
     `<li>状態：<strong>${esc(statusText(b, today))}</strong></li></ul>` +
     (m.bring && b.status === 'confirmed' ? `<p>${esc(m.bring)}</p>` : '') +
     `</div>${actions}` +
@@ -286,11 +286,11 @@ async function afterChange(env, fetcher, before, origin) {
   await removeFromCalendar(env, fetcher, after.id).catch(() => false);
   await addBookingToCalendar(env, fetcher, after.id).catch(() => false);
   const line = `${m.name}\n${jpDate(before.date)} ${before.time_label}\n　↓\n${jpDate(after.date)} ${after.time_label}`;
-  await tellTeacher(env, fetcher, `【ご予約の変更（お客さまの操作）】\n${line}\n${after.last_name} ${after.first_name} さま`, `【MamaLima予約】日時の変更 ${after.last_name} ${after.first_name} さま`, origin);
+  await tellTeacher(env, fetcher, `【ご予約の変更（お客さまの操作）】\n${line}\n${personName(after.last_name, after.first_name)} さま`, `【MamaLima予約】日時の変更 ${personName(after.last_name, after.first_name)} さま`, origin);
   await tellCustomer(
     env, fetcher, after,
     '【MamaLima】ご予約の日時を変更しました',
-    `${after.last_name} ${after.first_name} さま\n\nMamaLimaのリサです。\nご予約の日時の変更を承りました。\n\n■ ${line.replace(/\n/g, '\n')}\n\n` +
+    `${personName(after.last_name, after.first_name)} さま\n\nMamaLimaのリサです。\nご予約の日時の変更を承りました。\n\n■ ${line.replace(/\n/g, '\n')}\n\n` +
       `ご予約の確認：${origin}/my/b/${after.manage_token}\n\nお会いできるのを楽しみにしています。\n\nMamaLima`,
   );
 }
@@ -300,11 +300,11 @@ async function afterCancel(env, fetcher, b, origin) {
   await scheduleBooking(env.DB, b.id).catch(() => false);
   await removeFromCalendar(env, fetcher, b.id).catch(() => false);
   const line = `${m.name}\n${jpDate(b.date)} ${b.time_label}`;
-  await tellTeacher(env, fetcher, `【ご予約のキャンセル（お客さまの操作）】\n${line}\n${b.last_name} ${b.first_name} さま`, `【MamaLima予約】キャンセル ${b.last_name} ${b.first_name} さま`, origin);
+  await tellTeacher(env, fetcher, `【ご予約のキャンセル（お客さまの操作）】\n${line}\n${personName(b.last_name, b.first_name)} さま`, `【MamaLima予約】キャンセル ${personName(b.last_name, b.first_name)} さま`, origin);
   await tellCustomer(
     env, fetcher, b,
     '【MamaLima】ご予約のキャンセルを承りました',
-    `${b.last_name} ${b.first_name} さま\n\nMamaLimaのリサです。\n次のご予約のキャンセルを承りました。\n\n■ ${line}\n\n` +
+    `${personName(b.last_name, b.first_name)} さま\n\nMamaLimaのリサです。\n次のご予約のキャンセルを承りました。\n\n■ ${line}\n\n` +
       `ご連絡ありがとうございました。またお子さまとお会いできる日を楽しみにしています。\n\nMamaLima`,
   );
 }

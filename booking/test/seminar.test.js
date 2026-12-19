@@ -67,3 +67,50 @@ test('セミナー：参加者ごとにGoogleカレンダーへは登録しな�
   assert.equal(t.gas.filter((g) => g.action === 'cal_add').length, 1);
   assert.equal(t.DB.raw.prepare("SELECT cal_event_id FROM bookings WHERE menu_id = 'seminar'").get().cal_event_id, null);
 });
+
+test('セミナーの入力：お名前はニックネーム1つ、電話番号とお子さまのお名前はなし（生年月日は伺う）', async () => {
+  const t = setup();
+  const html = await (await worker.fetch(new Request(`${ORIGIN}/lesson/seminar`), t.env, {}, t.fetcher)).text();
+  assert.match(html, /ニックネームでも大丈夫です/);
+  assert.doesNotMatch(html, /name="firstName"|name="tel"|name="childName"/);
+  assert.match(html, /name="childBirth"/);
+  // ふだんのレッスンは今までどおり
+  const free = await (await worker.fetch(new Request(`${ORIGIN}/lesson/free`), t.env, {}, t.fetcher)).text();
+  assert.match(free, /name="firstName"[\s\S]*name="tel"[\s\S]*name="childName"/);
+
+  const res = await worker.fetch(
+    new Request(`${ORIGIN}/lesson/seminar`, {
+      method: 'POST',
+      headers: { Origin: ORIGIN },
+      body: new URLSearchParams({ slot: '2099-12-26|21:00〜22:30', lastName: 'はなママ', email: 'mama@example.com', childBirth: '2026-05-01', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID() }),
+    }),
+    t.env, {}, t.fetcher,
+  );
+  const done = await res.text();
+  assert.equal(res.status, 200, done);
+  assert.match(done, /はなママ さま/);
+  const b = t.DB.raw.prepare('SELECT * FROM bookings').get();
+  assert.equal(b.last_name, 'はなママ');
+  assert.equal(b.first_name, '');
+  assert.equal(b.tel, '');
+  assert.equal(b.child_name, '');
+  assert.ok(b.child_age);
+  const mail = t.gas.find((x) => x.subject && /MamaLima予約/.test(x.subject));
+  assert.ok(mail);
+  assert.match(mail.subject, /（はなママ さま）/);
+  assert.doesNotMatch(mail.body, /電話番号|お子さま：/);
+});
+
+test('セミナー：ニックネームが空だと申し込めない', async () => {
+  const t = setup();
+  const res = await worker.fetch(
+    new Request(`${ORIGIN}/lesson/seminar`, {
+      method: 'POST',
+      headers: { Origin: ORIGIN },
+      body: new URLSearchParams({ slot: '2099-12-26|21:00〜22:30', lastName: '', email: 'mama@example.com', childBirth: '2026-05-01', firstTime: 'yes', agree: 'yes', rid: crypto.randomUUID() }),
+    }),
+    t.env, {}, t.fetcher,
+  );
+  assert.equal(res.status, 400);
+  assert.match(await res.text(), /入力内容をご確認ください：お名前/);
+});

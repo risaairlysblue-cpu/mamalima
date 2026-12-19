@@ -3,7 +3,7 @@
 // どれも失敗しても予約そのものには影響させない。個人情報はログに出さない。
 
 import { menuById, todayJst } from './menus.js';
-import { jpDate } from './ui.js';
+import { jpDate, personName } from './ui.js';
 import { gasCall, gasVersion } from './mail.js';
 import { getSetting, setSetting, bookingsWithoutCalendar, setCalendarId, getBooking } from './db.js';
 import { logIntegration } from './proline.js';
@@ -49,10 +49,11 @@ export function calendarEvent(m, row) {
     location: m.place || '',
     description:
       `${m.name}\n${jpDate(row.date)} ${row.time_label}\n\n` +
-      `お名前：${row.last_name} ${row.first_name} さま\n` +
+      `お名前：${personName(row.last_name, row.first_name)} さま\n` +
       (row.child_name ? `お子さま：${row.child_name}（${row.child_age}）\n` : '') +
       `ご利用：${row.first_time === 'yes' ? '初めて' : '2回目以降'}\n` +
-      `電話番号：${row.tel}\nメール：${row.email}\n` +
+      (row.tel ? `電話番号：${row.tel}\n` : '') +
+      `メール：${row.email}\n` +
       extraLines(m, row) +
       `いま気になっていること：${row.memo || '（なし）'}\n`,
   };

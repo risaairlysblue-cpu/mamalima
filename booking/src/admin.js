@@ -5,7 +5,7 @@
 import { menus, menuById, todayJst } from './menus.js';
 import { getSetting, isAccepting, setSetting, listBookings, cancelBooking, recentFailures, recordFailure } from './db.js';
 import { passwordOk, makeSession, sessionOk, readCookie, sessionCookie, ipHash, COOKIE } from './auth.js';
-import { esc, jpDate, page, sameOrigin } from './ui.js';
+import { esc, jpDate, page, sameOrigin, personName } from './ui.js';
 import { lineReady, linkStatus, issueLinkCode, unlink, notifyAdmin } from './line.js';
 import { mailReady, mailMisconfigured, mailProblem, sendMailDetailed } from './mail.js';
 import { followupReady, lastKnownGasVersion, removeFromCalendar, syncCalendar, calendarPending } from './followup.js';
@@ -116,7 +116,7 @@ function deliveryLines(list) {
     list
       .map((d) => {
         const when = d.status === 'sent' && d.sent_at ? d.sent_at : d.send_at;
-        const via = d.channel === 'line' ? '（LINE）' : d.channel === 'mail' ? '（メール）' : '';
+        const via = { line: '（LINE）', mail: '（メール）', 'mail+line': '（メール・LINE）' }[d.channel] || '';
         return `${esc(d.template_name)}：${esc(DSTATUS[d.status] || d.status)}${via} ${esc(jpTime(when))}`;
       })
       .join('<br>') +
@@ -142,10 +142,10 @@ function bookingCard(b, dl) {
     `<div class="card${cancelled ? ' cancelled' : ''}"><div class="head"><span>${esc(b.time_label)}　${esc(m ? m.name : b.menu_id)}</span>` +
     `<span>${line ? `<span class="tag">${line}</span> ` : ''}${cancelled ? '<span class="tag">キャンセル済み</span>' : ''}</span>` +
     `</div><dl>` +
-    `<dt>お名前</dt><dd>${esc(b.last_name)} ${esc(b.first_name)} さま</dd>` +
+    `<dt>お名前</dt><dd>${esc(personName(b.last_name, b.first_name))} さま</dd>` +
     (b.child_name ? `<dt>お子さま</dt><dd>${esc(b.child_name)}（${esc(b.child_age)}）</dd>` : '') +
     `<dt>ご利用</dt><dd>${b.first_time === 'yes' ? '初めて' : '2回目以降'}</dd>` +
-    `<dt>電話番号</dt><dd><a href="tel:${esc(b.tel)}">${esc(b.tel)}</a></dd>` +
+    (b.tel ? `<dt>電話番号</dt><dd><a href="tel:${esc(b.tel)}">${esc(b.tel)}</a></dd>` : '') +
     `<dt>メール</dt><dd><a href="mailto:${esc(b.email)}">${esc(b.email)}</a></dd>` +
     answerHtml +
     (b.memo ? `<dt>気になること</dt><dd>${esc(b.memo)}</dd>` : '') +
@@ -270,12 +270,10 @@ async function deliveriesPage(env, view, flash) {
         .map((d) => {
           const m = menuById(d.menu_id);
           const when = v === 'sent' && d.sent_at ? d.sent_at : d.send_at;
-          const who = `${esc(d.last_name)} ${esc(d.first_name)} さま<br><span class="small muted">${esc(mmdd(d.date))} ${esc(m ? m.name : d.menu_id)}${d.line_uid ? '・LINE連携済み' : ''}</span>`;
+          const who = `${esc(personName(d.last_name, d.first_name))} さま<br><span class="small muted">${esc(mmdd(d.date))} ${esc(m ? m.name : d.menu_id)}${d.line_uid ? '・LINE連携済み' : ''}</span>`;
           const res =
             v === 'sent'
-              ? d.channel === 'line'
-                ? 'LINE'
-                : 'メール'
+              ? { line: 'LINE', 'mail+line': 'メール・LINE' }[d.channel] || 'メール'
               : v === 'failed'
                 ? `<span class="small">${esc(DSTATUS[d.status])}：${esc(errText(d.error))}</span>`
                 : d.attempts

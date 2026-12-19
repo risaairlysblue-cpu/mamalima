@@ -4,7 +4,7 @@
 //  ・予約データは1年で消えるため、確定申告などにはCSVを毎月保存しておく
 
 import { menus, menuById, todayJst } from './menus.js';
-import { esc, jpDate } from './ui.js';
+import { esc, jpDate, personName } from './ui.js';
 import { yen } from './payment.js';
 
 const monthOk = (m) => /^\d{4}-(0[1-9]|1[0-2])$/.test(m || '');
@@ -101,7 +101,7 @@ export async function salesPage(env, url, shell, flash) {
   const refunds = rows.filter((b) => payOf(b, today).kind === 'refund');
   const who = (b) => {
     const m = menuById(b.menu_id);
-    const name = `${b.last_name} ${b.first_name} さま`;
+    const name = `${personName(b.last_name, b.first_name)} さま`;
     return `${esc(jpDate(b.date))}　${esc(m ? m.name : b.menu_id)}　${b.customer_id ? `<a href="/admin/customers/${b.customer_id}">${esc(name)}</a>` : esc(name)}　${esc(yen(b.amount))}`;
   };
   const unpaidHtml = unpaid.length
@@ -142,7 +142,7 @@ export async function salesCsv(env, url) {
     const p = payOf(b, today);
     const m = menuById(b.menu_id);
     return [
-      b.date, b.time_label, m ? m.name : b.menu_id, `${b.last_name} ${b.first_name}`,
+      b.date, b.time_label, m ? m.name : b.menu_id, `${personName(b.last_name, b.first_name)}`,
       b.status === 'cancelled' ? 'キャンセル' : 'ご予約',
       p.method, p.amount || 0, STATE[p.kind] || '',
       b.paid_at ? todayJst(new Date(b.paid_at)) : '',

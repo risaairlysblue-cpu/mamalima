@@ -12,8 +12,8 @@ import { sendMail } from './mail.js';
 import { addBookingToCalendar, syncCalendar, lastKnownGasVersion } from './followup.js';
 import { startTransfer, getBankInfo } from './payment.js';
 import { scheduleBooking, scheduleAll, processDue, svcEnabled } from './deliveries.js';
-import { captureUid, readUid, linkOnBooking, sendLinkMessage, handleLinkPage } from './linelink.js';
-import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL } from './ui.js';
+import { captureUid, readUid, linkOnBooking, sendLinkMessage, handleLinkPage, secretCookie } from './linelink.js';
+import { esc, jpDate, page, sameOrigin, LINE_URL, PRIVACY_URL, personName } from './ui.js';
 import { ageText, validBirth } from './age.js';
 import { handleMy } from './mypage.js';
 import { loadEvents } from './events.js';
@@ -68,13 +68,15 @@ function formFields(m, v, accepting) {
     )
     .join('');
   return (
-    `<div class="names"><div><label for="ln">姓</label><input id="ln" name="lastName" maxlength="30" autocomplete="family-name" value="${field(v, 'lastName')}"${req}${dis}></div>` +
-    `<div><label for="fn">名</label><input id="fn" name="firstName" maxlength="30" autocomplete="given-name" value="${field(v, 'firstName')}"${req}${dis}></div></div>` +
+    (m.nickname
+      ? `<label for="ln">お名前（ニックネームでも大丈夫です）</label><input id="ln" name="lastName" maxlength="30" autocomplete="nickname" value="${field(v, 'lastName')}"${req}${dis}>`
+      : `<div class="names"><div><label for="ln">姓</label><input id="ln" name="lastName" maxlength="30" autocomplete="family-name" value="${field(v, 'lastName')}"${req}${dis}></div>` +
+        `<div><label for="fn">名</label><input id="fn" name="firstName" maxlength="30" autocomplete="given-name" value="${field(v, 'firstName')}"${req}${dis}></div></div>`) +
     `<label for="em">メールアドレス</label><input id="em" name="email" type="email" maxlength="120" autocomplete="email" value="${field(v, 'email')}"${req}${dis}>` +
-    `<label for="tel">電話番号</label><input id="tel" name="tel" type="tel" maxlength="20" autocomplete="tel" inputmode="tel" value="${field(v, 'tel')}"${req}${dis}>` +
+    (m.noTel ? '' : `<label for="tel">電話番号</label><input id="tel" name="tel" type="tel" maxlength="20" autocomplete="tel" inputmode="tel" value="${field(v, 'tel')}"${req}${dis}>`) +
     (m.adult
       ? ''
-      : `<label for="kn">お子さまのお名前</label><input id="kn" name="childName" maxlength="30" value="${field(v, 'childName')}"${req}${dis}>` +
+      : (m.noChildName ? '' : `<label for="kn">お子さまのお名前</label><input id="kn" name="childName" maxlength="30" value="${field(v, 'childName')}"${req}${dis}>`) +
         `<label for="birth">お子さまの生年月日</label><input id="birth" name="childBirth" type="date" min="${addYears(todayJst(), -12)}" max="${todayJst()}" value="${field(v, 'childBirth')}"${req}${dis}>`) +
     `<label for="memo">${esc(m.memoLabel || 'いま気になっていること（任意）')}</label><textarea id="memo" name="memo" rows="4" maxlength="1000" placeholder="${esc(m.memoPlaceholder || '例：ずりばいをしない、寝返りが片方だけ、片足ハイハイ など')}"${dis}>${field(v, 'memo')}</textarea>` +
     extra +
@@ -122,14 +124,15 @@ function donePage(m, b, { mailGuide = false, lineCode = null, manage = null } = 
     `<li><strong>${esc(m.name)}</strong></li>` +
     `<li>${esc(jpDate(b.date))} ${esc(b.time)}</li>` +
     (m.place ? `<li>${esc(m.place)}</li>` : '') +
-    `<li>${esc(b.lastName)} ${esc(b.firstName)} さま</li>${extra}</ul>` +
+    `<li>${esc(personName(b.lastName, b.firstName))} さま</li>${extra}</ul>` +
     `<p>${esc(m.payNote || 'お支払い方法は、MamaLimaからのご連絡でご案内します。')}</p>` +
     (mailGuide
       ? `<p>ご予約の内容と振込先を、ご入力のメールアドレス（${esc(b.email)}）にお送りします。届かないときは、迷惑メールのフォルダもご確認ください。</p>`
       : '') +
     (m.bring ? `<p>${esc(m.bring)}</p>` : '') +
     (lineCode
-      ? `<div class="notice"><p>LINEでもご予約のお知らせを受け取れます。公式LINEに届くメッセージのページで、この番号を入力してください。</p>` +
+      ? `<div class="notice"><p><strong>LINEでもご予約のお知らせを受け取れます。</strong>公式LINEに届くメッセージのリンクを開くと、設定ができます。</p>` +
+        `<p>4けたの番号をたずねられたときは、次の番号を入力してください。</p>` +
         `<p class="center" style="font-size:2em;letter-spacing:.3em"><strong>${esc(lineCode)}</strong></p>` +
         `<p class="small">番号は、この画面を閉じると表示されません。メールでのお知らせは、これまでどおり届きます。</p></div>`
       : '') +
@@ -152,15 +155,19 @@ export function readForm(form, m) {
   for (const q of m.extraQuestions || []) v[q.id] = g(q.id);
   const errors = [];
   if (!v.slot) errors.push('ご希望の日時');
-  if (!v.lastName || !v.firstName || v.lastName.length > 30 || v.firstName.length > 30) errors.push('お名前');
+  // セミナーなど：お名前はニックネーム1つだけ（姓の欄に入れ、名は空にする）
+  if (m.nickname) v.firstName = '';
+  if (!v.lastName || (!m.nickname && !v.firstName) || v.lastName.length > 30 || v.firstName.length > 30) errors.push('お名前');
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.email) || v.email.length > 120) errors.push('メールアドレス');
-  if (!/^[0-9０-９+\-－ー() ]{10,20}$/.test(v.tel)) errors.push('電話番号');
+  if (m.noTel) v.tel = '';
+  else if (!/^[0-9０-９+\-－ー() ]{10,20}$/.test(v.tel)) errors.push('電話番号');
+  if (m.noChildName) v.childName = '';
   if (m.adult) {
     // 大人向けの講座：お子さまの情報は預からない
     v.childName = '';
     v.childAge = '';
     v.childBirth = '';
-  } else if (!v.childName || v.childName.length > 30) errors.push('お子さまのお名前');
+  } else if (!m.noChildName && (!v.childName || v.childName.length > 30)) errors.push('お子さまのお名前');
   // 生年月日から月齢を出す（以前のページから送られた月齢だけの申し込みも受け付ける）
   if (m.adult) {
     // なにもしない
@@ -187,7 +194,7 @@ export function notifyText(m, b, origin) {
     .join('');
   return (
     `【新しいご予約】\n${jpDate(b.date)} ${b.time}\n${m.name}\n` +
-    `${b.lastName} ${b.firstName} さま（${b.childAge ? `お子さま ${b.childAge}・` : ''}${b.firstTime === 'yes' ? '初めて' : '2回目以降'}）${extra}\n\n` +
+    `${personName(b.lastName, b.firstName)} さま（${b.childAge ? `お子さま ${b.childAge}・` : ''}${b.firstTime === 'yes' ? '初めて' : '2回目以降'}）${extra}\n\n` +
     `詳しくは管理画面でご確認ください。\n${origin}/admin`
   );
 }
@@ -201,17 +208,18 @@ export function mailContent(m, b, origin) {
     })
     .join('');
   return {
-    subject: `【MamaLima予約】${jpDate(b.date)} ${b.time} ${m.name}（${b.lastName} ${b.firstName} さま）`,
+    subject: `【MamaLima予約】${jpDate(b.date)} ${b.time} ${m.name}（${personName(b.lastName, b.firstName)} さま）`,
     replyTo: b.email,
     body:
       `新しいご予約が入りました。\n\n` +
       `■ レッスン：${m.name}\n■ 日時：${jpDate(b.date)} ${b.time}\n\n` +
-      `お名前：${b.lastName} ${b.firstName} さま\nメール：${b.email}\n電話番号：${b.tel}\n` +
+      `お名前：${personName(b.lastName, b.firstName)} さま\nメール：${b.email}\n` +
+      (b.tel ? `電話番号：${b.tel}\n` : '') +
       (b.childName ? `お子さま：${b.childName}（${b.childAge}）\n` : '') +
       `ご利用：${b.firstTime === 'yes' ? '初めて' : '2回目以降'}\n` +
       extra +
       `${(m.memoLabel || 'いま気になっていること').replace(/（任意）$/, '')}：${b.memo || '（なし）'}\n\n` +
-      `このメールに返信すると、${b.lastName}さまへの返信になります。\n` +
+      `このメールに返信すると、${personName(b.lastName, b.firstName)}さまへの返信になります。\n` +
       `キャンセルは管理画面から：${origin}/admin\n`,
   };
 }
@@ -282,7 +290,10 @@ async function handleBooking(request, env, m, fetcher, ctx) {
   ]);
   if (ctx && ctx.waitUntil) ctx.waitUntil(sending);
   else await sending;
-  return donePage(m, booking, { mailGuide, lineCode: link.state === 'pending' ? link.code : null, manage: saved && saved.manage_token });
+  const done = donePage(m, booking, { mailGuide, lineCode: link.state === 'pending' ? link.code : null, manage: saved && saved.manage_token });
+  // この画面（LINEの中で開いていれば、LINEの中のブラウザ）に合言葉を覚えさせる。届いたLINEのリンクを同じところで開くと、番号なしでつながる
+  if (link.state === 'pending' && link.secret) done.headers.append('Set-Cookie', secretCookie(link.secret));
+  return done;
 }
 
 export const DAILY_CRON = '17 18 * * *';
@@ -312,7 +323,7 @@ export default {
     if (path === '/admin' || path.startsWith('/admin/')) return handleAdmin(request, env, path, fetcher);
     if (path === '/line/webhook' && method === 'POST') return handleWebhook(request, env, fetcher);
     const lk = path.match(/^\/line\/link\/([0-9a-f]{32})$/);
-    if (lk && (method === 'GET' || method === 'POST')) return handleLinkPage(request, env, lk[1]);
+    if (lk && (method === 'GET' || method === 'POST')) return handleLinkPage(request, env, lk[1], new Date(), { fetcher, ctx });
     if (method === 'GET' && url.searchParams.has('pl')) return captureUid(request);
     if (path === '/my' || path.startsWith('/my/')) return handleMy(request, env, path, fetcher, ctx);
 

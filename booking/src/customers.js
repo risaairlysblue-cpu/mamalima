@@ -3,7 +3,7 @@
 //  ・予約が1年間なくなると、予約データと一緒にメモも自動で消える（db.js deleteExpired）
 
 import { menuById, todayJst } from './menus.js';
-import { esc, jpDate } from './ui.js';
+import { esc, jpDate, personName } from './ui.js';
 import { yen } from './payment.js';
 import { ageText } from './age.js';
 
@@ -15,6 +15,7 @@ function summarize(c, bookings, today, lineEmails) {
   const mine = bookings.filter((b) => b.customer_id === c.id).sort((a, b) => a.date.localeCompare(b.date) || a.start_min - b.start_min || a.id - b.id);
   const latest = mine[mine.length - 1] || {};
   const confirmed = mine.filter((b) => b.status === 'confirmed');
+  const named = [...mine].reverse().find((b) => b.first_name) || latest;
   const kids = new Map();
   for (const b of mine) {
     const k = (b.child_name || '').trim();
@@ -28,8 +29,9 @@ function summarize(c, bookings, today, lineEmails) {
   }));
   return {
     ...c,
-    name: latest.last_name ? `${latest.last_name} ${latest.first_name}` : '',
-    tel: latest.tel || '',
+    // セミナーはニックネーム・電話番号なしで申し込めるので、姓名や電話番号のある直近の予約を優先する
+    name: personName(named.last_name, named.first_name),
+    tel: ([...mine].reverse().find((b) => b.tel) || {}).tel || '',
     bookings: mine,
     children,
     visits: confirmed.filter((b) => b.date < today).length,
@@ -117,7 +119,7 @@ export async function customerPage(env, idStr, shell, flash) {
     `<div class="card"><dl>` +
     `<dt>お名前</dt><dd>${esc(c.name)} さま</dd>` +
     `<dt>お子さま</dt><dd>${c.children.map((k) => esc(kidText(k)) + (k.birth ? `<br><span class="small muted">生年月日 ${esc(ymd(k.birth))}</span>` : '')).join('<br>') || '—'}</dd>` +
-    `<dt>電話番号</dt><dd><a href="tel:${esc(c.tel)}">${esc(c.tel)}</a></dd>` +
+    (c.tel ? `<dt>電話番号</dt><dd><a href="tel:${esc(c.tel)}">${esc(c.tel)}</a></dd>` : '') +
     `<dt>メール</dt><dd><a href="mailto:${esc(c.email)}">${esc(c.email)}</a></dd>` +
     `<dt>LINE</dt><dd>${c.line ? '連携済み' : '—'}</dd>` +
     `<dt>来られた回数</dt><dd>${c.visits}回${c.cancels ? `（キャンセル ${c.cancels}回）` : ''}</dd>` +
